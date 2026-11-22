@@ -12,6 +12,7 @@ This repo follows [Gitflow](https://www.atlassian.com/git/tutorials/comparing-wo
 - Never commit directly to `main` or `develop`.
 - Each milestone gets a `feature/*` branch from `develop`, named as in the roadmap (for example `feature/m0-foundation`).
 - Feature branches reach `develop` through a pull request with CI green.
+- Before opening a pull request into `develop`, save `git diff develop...HEAD` to a file, run the `rules-checker` agent on it, and include its result in the PR description.
 - When a milestone's branch starts, delete the feature branch from two milestones back, locally and on GitHub, and keep the previous one. For example, starting M3 deletes `feature/m1-domain`. First check that the branch is fully merged into `develop`. If it has commits that aren't there, stop and show them.
 - `release/*` branches start from `develop`, and `hotfix/*` branches start from `main`. Both merge into `main`, with a tag, and back into `develop`.
 - Commits on a `feature/*` branch don't need approval. Ask for approval before every other commit, and before every push, merge or pull request. Show the branch and the proposed message first.
