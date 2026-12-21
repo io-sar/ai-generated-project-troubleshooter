@@ -58,6 +58,7 @@ def test_selector_lists_samples_by_title_and_no_report_yet() -> None:
 
     assert app.selectbox[0].label == t("analyze.sample_label")
     assert app.selectbox[0].options == [
+        "Billing cutover ends in customer outages",
         "Permits portal growing past its budget",
         "Placeholder: CRM migration running late",
     ]

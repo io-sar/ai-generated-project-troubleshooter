@@ -25,3 +25,9 @@ scenario:
     - "Decide whether the 1 December billing run goes ahead, and what the go/no-go criteria are"
     - "Extend hypercare, and prepare the regulator report honestly, covering the skipped rehearsals and the go decision"
     - "Communicate with customers and the call centre while things are being fixed"
+covered_by:
+  - "Risk R2; Stabilize action 2; decision memo"
+  - "Risk R1; Stabilize action 3"
+  - "Risk R3; Recover action 2; decision memo"
+  - "Risk R4; Recover actions 3 and 4"
+  - "Risk R6; Stabilize action 4; customer update"
