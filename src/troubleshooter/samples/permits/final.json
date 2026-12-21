@@ -2,7 +2,7 @@
   "health": {
     "schedule": {
       "score": 20,
-      "rationale": "At Risk. 315 points remain at about 28 per sprint, roughly 11 sprints or 22 weeks of delivery, and the test environment is still missing (S3, S5). The current date is not stated, so the margin before 1 March 2027 cannot be confirmed, but it looks too thin."
+      "rationale": "At Risk. 315 points remain at about 28 per sprint, which is roughly 11 sprints of work. Only about 7 sprints remain before 1 March 2027, so the full scope cannot be finished in time. The main cause is the 145 points of added scope with no change to the date. The missing test environment also blocks the payment work (S1, S2, S3, S5)."
     },
     "scope": {
       "score": 30,
@@ -55,7 +55,7 @@
       "likelihood": 4,
       "impact": 4,
       "owner": "Client product owner",
-      "mitigation": "Ask the client for a committed date for the environment in writing. Meanwhile, build a mock of the treasury interface so development and testing can continue, and decide whether payment is in the 1 March scope.",
+      "mitigation": "Ask the client for a committed date for the environment in writing. Payment is deferred until after go-live, so the 1 March release does not depend on it.",
       "escalation": "sponsor",
       "signal_ids": [
         "S5"
@@ -67,7 +67,7 @@
       "likelihood": 4,
       "impact": 3,
       "owner": "Account manager",
-      "mitigation": "Send the client director a factual status that shows remaining points, velocity, the blocked integration and the go-live risk, and agree a fortnightly reporting rhythm.",
+      "mitigation": "Tell the client director before 3 December that the \"on track\" message was wrong. Trust will suffer more if they find out for themselves at the steering committee. Send the client director a factual status that shows remaining points, velocity, the blocked integration and the go-live risk, and agree a fortnightly reporting rhythm.",
       "escalation": "sponsor",
       "signal_ids": [
         "S7",
@@ -123,14 +123,9 @@
           "success_signal": "Signed change request covering all 19 stories, with each one marked in scope for 1 March or deferred."
         },
         {
-          "description": "Agree the 1 March scope list with the client, deferring payment integration and mobile document upload if they are not essential for go-live.",
+          "description": "Agree the 1 March scope list with the client. Our proposal is to defer payment integration and mobile document upload until after go-live, because neither was in the signed scope and payment is blocked by the missing test environment. If permits require a fee, agree with the client to keep using the current payment method until online payment is ready.",
           "owner": "Delivery lead",
           "success_signal": "Written scope list for 1 March whose total points fit the remaining sprints at the measured velocity."
-        },
-        {
-          "description": "Build a mock of the treasury interface so the rest of the payment flow can be developed and tested.",
-          "owner": "Delivery lead",
-          "success_signal": "Payment flow runs end to end against the mock in the test environment by the end of sprint 4."
         }
       ]
     },
@@ -156,16 +151,16 @@
     }
   },
   "stakeholder_updates": {
-    "executive": "The project will not deliver the full current scope by 1 March 2027 at the present pace. At the 3 December steering committee we need a decision to re-baseline scope with the client, including a priced change request for the 19 added stories and an agreed core scope for go-live. Without that decision, the penalty of 4,000 euros per working day continues to accrue and the regulatory deadline is at risk.",
-    "delivery_team": "Scope will be frozen, so new requests are no longer added to sprints without a change request. Two developers will move back below 45 hours a week, and work will be rebalanced across the team. Your priority is the 1 March core scope, and we will confirm the list in writing. The treasury integration will be built against a mock until the client test environment is ready.",
-    "customer": "We want to be open about where the project stands. The scope grew during the build, and this has pushed the work beyond what can be delivered by 1 March 2027 at the current pace. We are proposing to agree a core release for the regulatory deadline, with the remaining features scheduled afterwards, and we will confirm the details with you in writing. We also need a firm date for the test environment needed for the treasury integration."
+    "executive": "The project will not deliver the full current scope by 1 March 2027 at the present pace. At the 3 December steering committee we need a decision to re-baseline scope with the client, including a priced change request for the 19 added stories and an agreed core scope for go-live. Without that decision, we are likely to miss 1 March, and a penalty of 4,000 euros per working day would then start.",
+    "delivery_team": "Scope will be frozen, so new requests are no longer added to sprints without a change request. Two developers will move back below 45 hours a week, and work will be rebalanced across the team. Your priority is the 1 March core scope, and we will confirm the list in writing. Treasury integration is paused until after go-live, so please focus on the 1 March scope.",
+    "customer": "We want to be open about where the project stands. Last week we told you that delivery was on track. That was not accurate, and we want to correct it before the steering committee on 3 December. The scope grew during the build, and this has pushed the work beyond what can be delivered by 1 March 2027 at the current pace. We are proposing to agree a core release for the regulatory deadline, with the remaining features scheduled afterwards, and we will confirm the details with you in writing. We also need a firm date for the test environment needed for the treasury integration."
   },
   "decision_memo": {
     "context": "The project has 315 points remaining against a fixed go-live of 1 March 2027, with a penalty of 4,000 euros per working day of delay. The current velocity cannot deliver the full scope in time. The decision must be made at the 3 December steering committee so that the client can agree the change before the sprints needed for go-live are committed.",
     "options": [
       {
         "title": "Keep the full scope and the fixed date, and continue with current capacity",
-        "trade_offs": "Keeps everything the client has asked for, but the team cannot deliver 315 points at 28 points per sprint by 1 March. It means continued overtime, certain penalties and a larger gap between the fixed price and actual cost."
+        "trade_offs": "Keeps everything the client has asked for, but the team cannot deliver 315 points at 28 points per sprint by 1 March. It means continued overtime, certain penalties and a larger gap between the fixed price and actual cost. At the current pace, the full scope would finish about 8 to 9 weeks late, which means roughly €170,000 in penalties."
       },
       {
         "title": "Re-baseline with the client: agree a priced change request and a core scope for 1 March, deferring the rest",
@@ -178,7 +173,7 @@
     ],
     "recommendation": "Choose option 2. Agree a priced change request and a core scope for 1 March 2027, with the remaining stories scheduled after go-live. This is the only option that protects the regulatory deadline without relying on sustained overtime or unfunded hiring. It must be taken to the client before the 3 December steering committee so that the committee can confirm it.",
     "success_metrics": [
-      "Signed change request covering the 19 added stories before 3 December",
+      "Priced change request for the 19 added stories sent to the client before 3 December, with signature targeted for 10 December and no later than 17 December, to allow for slow government approval",
       "Agreed 1 March scope list whose points fit the remaining sprints at measured velocity",
       "Zero stories added to sprints without an approved change request from the decision date onwards",
       "Both overworked developers below 45 hours a week for two consecutive weeks",
@@ -246,11 +241,11 @@
       ]
     },
     {
-      "activity": "Agree 1 March scope list and defer payment and mobile upload if needed",
+      "activity": "Agree 1 March scope list and defer payment and mobile upload",
       "assignments": [
         {
           "role": "Project manager",
-          "code": "A"
+          "code": "R"
         },
         {
           "role": "Delivery lead",
@@ -262,20 +257,7 @@
         },
         {
           "role": "Steering committee",
-          "code": "I"
-        }
-      ]
-    },
-    {
-      "activity": "Build mock of the treasury interface",
-      "assignments": [
-        {
-          "role": "Project manager",
           "code": "A"
-        },
-        {
-          "role": "Delivery lead",
-          "code": "R"
         }
       ]
     },

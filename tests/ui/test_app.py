@@ -57,13 +57,17 @@ def test_selector_lists_samples_by_title_and_no_report_yet() -> None:
     app = run_app()
 
     assert app.selectbox[0].label == t("analyze.sample_label")
-    assert app.selectbox[0].options == ["Placeholder: CRM migration running late"]
+    assert app.selectbox[0].options == [
+        "Permits portal growing past its budget",
+        "Placeholder: CRM migration running late",
+    ]
     assert not shows_report(app)
 
 
 def test_analyze_shows_the_report_and_a_shareable_link() -> None:
     app = run_app()
 
+    app.selectbox[0].select("Placeholder: CRM migration running late")
     app.button[0].click().run()
 
     assert not app.exception

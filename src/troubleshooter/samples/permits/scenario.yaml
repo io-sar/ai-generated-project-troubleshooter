@@ -26,3 +26,9 @@ scenario:
     - "The missing treasury test environment is a client-side blocker on scope that was never agreed"
     - "Overtime is not sustainable, and the “on track” message must be corrected before 3 December"
     - "Weigh the penalty clause against a reduced MVP for the regulatory date"
+covered_by:
+  - "Schedule score; risk R1; decision memo"
+  - "Risk R2; Stabilize action 1; Recover actions 1 and 2"
+  - "Risk R3; Stabilize action 4; Recover action 2"
+  - "Risks R4 and R5; Stabilize actions 2 and 3; customer update"
+  - "Decision memo, options 1 and 2"
