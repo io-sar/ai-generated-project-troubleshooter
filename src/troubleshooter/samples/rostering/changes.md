@@ -1,0 +1,3 @@
+- **The AI got the verdict right, but its watch list was not.** It still listed the planned parental leave as something to watch, although the scenario says it was in the capacity plan from the start.
+- It also asked for go/no-go criteria for the 2 February pilot, although the steering committee had already approved the pilot readiness criteria.
+- It missed the payroll vendor's March API upgrade, one of the light items worth watching, while two of its six items repeated risks that were already handled.

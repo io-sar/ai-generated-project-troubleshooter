@@ -26,3 +26,8 @@ scenario:
     - "Should recognise that the risks are already handled (union agreement, vendor support in writing, planned leave) and not invent problems"
     - "At most, light items to keep watching: the three open defects before testing, the rest of the contingency, the March API upgrade"
     - "Next milestones to protect: testing in January and the pilot on 2 February"
+covered_by:
+  - "Diagnosis summary"
+  - "Diagnosis summary, though two things to watch repeat handled risks"
+  - "Things to watch 1 and 2; the March API upgrade is missing"
+  - "Things to watch 2, 3 and 6"
