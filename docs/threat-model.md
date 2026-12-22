@@ -1,7 +1,7 @@
 # Threat model
 
-- **Status:** Draft by Claude, for the author's review
-- **Date:** 2026-11-19
+- **Status:** Drafted by Claude, reviewed by the author, who confirmed the accepted risks
+- **Date:** 2026-11-19, reviewed 2026-12-22
 - **Scope:** the app as it will be after M6 (Live AI mode), when visitors enter their own API key and their own text. Demo mode, the only mode in v0.1, makes no network calls and takes no key or free text, so most of these threats don't apply to it yet.
 
 The model uses [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats): spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege. Each threat names its mitigation and the test or rule that enforces it. **Open** marks a gap, with the issue that closes it.
