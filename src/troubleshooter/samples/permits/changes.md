@@ -1,0 +1,3 @@
+- **Set an earlier target for signing the change request.** Government approvals can be slow, so I aim for 10 December to have it signed by 17 December at the latest.
+- **Explained why we should tell the client that the "on track" message was wrong.** If we don't, the risk of hurting their trust is higher.
+- **Added why the project can't finish in time.** The draft said the time looked too thin, but not what caused it: 145 points of added scope with no change to the date.

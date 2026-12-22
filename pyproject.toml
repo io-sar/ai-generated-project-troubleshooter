@@ -1,6 +1,6 @@
 [project]
 name = "ai-project-troubleshooter"
-version = "0.1.0.dev0"
+version = "0.1.0.dev5"
 description = "Assesses a troubled project and produces a recovery pack."
 readme = "README.md"
 license = "MIT"
@@ -36,7 +36,8 @@ line-length = 100
 [tool.ruff.lint]
 # E/W/F: pycodestyle and pyflakes. I: import order. B: likely bugs. UP: modern syntax.
 # SIM: simpler code. S: security checks. RUF: ruff's own rules.
-select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "RUF"]
+# T20: no print(), because app output goes through logging (operations standard).
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "RUF", "T20"]
 
 [tool.ruff.lint.per-file-ignores]
 # pytest uses plain assert statements.
@@ -69,6 +70,19 @@ source_modules = [
     "troubleshooter.ui",
 ]
 forbidden_modules = ["anthropic", "openai"]
+
+# app_pages/ and streamlit_app.py sit outside the package, so they may use Streamlit too.
+[[tool.importlinter.contracts]]
+name = "Streamlit appears only in ui"
+type = "forbidden"
+source_modules = [
+    "troubleshooter.domain",
+    "troubleshooter.i18n",
+    "troubleshooter.llm",
+    "troubleshooter.engines",
+    "troubleshooter.export",
+]
+forbidden_modules = ["streamlit"]
 
 [[tool.importlinter.contracts]]
 name = "domain imports no other project package"

@@ -1,0 +1,4 @@
+- **Added a limited run as a way to avoid postponing billing.** The draft postponed the run if any condition was missed. Now, if the rehearsal has passed, the sponsor can approve a limited run in writing: only a small first group is billed, and no payment is collected until finance has checked the amounts.
+- **Set an earlier target for signing the vendor's extension.** Aiming for 20 November, with 25 November as the latest date, leaves space for discussions.
+- **Rewrote the refund message so it doesn't create more calls.** The draft gave no date and no way to respond, which makes people anxious. Now they get the facts in writing and a way to reply. I also avoided offering faster refunds to people who call, because then everyone would call.
+- **Gave the regulator an extract of the risk list.** The risks were already written down, so there is no need to write them again.

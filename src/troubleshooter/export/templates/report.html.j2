@@ -15,7 +15,7 @@
   .meta { color: #59636e; margin: 0.25rem 0; }
   .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 0.75rem; font-weight: 600; font-size: 0.85rem; border: 1px solid currentColor; }
   .good, .recorded { color: #1a7f37; background: #dafbe1; }
-  .problematic, .placeholder { color: #9a6700; background: #fff8c5; }
+  .problematic { color: #9a6700; background: #fff8c5; }
   .at_risk { color: #cf222e; background: #ffebe9; }
   .live { color: #0969da; background: #ddf4ff; }
   .warning { color: #cf222e; font-weight: 600; }
@@ -39,8 +39,8 @@
 {% if scenario.key_points %}
 <h3>{{ t("report.key_points") }}</h3>
 <ul>
-{% for point in scenario.key_points %}
-  <li>{{ point }}</li>
+{% for point, where in key_points %}
+  <li>{{ point }}{% if where %} <em>({{ t("report.covered_by", where=where) }})</em>{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}

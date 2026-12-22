@@ -47,8 +47,6 @@ class ReportSource(StrEnum):
 
     RECORDED = "recorded"
     LIVE = "live"
-    # Development only: a hand-made sample, removed in M5 before release 0.1.
-    PLACEHOLDER = "placeholder"
 
 
 class InputClassification(StrEnum):

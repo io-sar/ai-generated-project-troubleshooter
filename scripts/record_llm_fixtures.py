@@ -31,7 +31,7 @@ from troubleshooter.llm.logs import quiet_sdk_loggers
 ROOT = Path(__file__).parents[1]
 OUT_DIR = ROOT / "tests" / "llm" / "fixtures" / "anthropic"
 PROMPT = ROOT / "tests" / "llm" / "fixtures" / "recording_prompt.md"
-SAMPLE_ID = "placeholder"
+SAMPLE_ID = "permits"
 INVALID_KEY = "sk-ant-invalid-recording-key"
 UNKNOWN_MODEL = "claude-model-that-does-not-exist"
 # Small enough that the model stops before finishing the report.

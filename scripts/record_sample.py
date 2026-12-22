@@ -23,11 +23,10 @@ import yaml
 from local_secrets import contains_key, read_key
 
 from troubleshooter import config
-from troubleshooter.domain.codes import ReportSource
 from troubleshooter.domain.models import Diagnosis, Report, RunInfo, Scenario
 from troubleshooter.domain.triage import needs_report
 from troubleshooter.engines.llm_engine import LLMEngine, Prompts
-from troubleshooter.engines.prompts import load_prompts
+from troubleshooter.engines.prompts import load_prompts, prompt_fingerprint
 from troubleshooter.engines.sample_engine import RUN_FILE
 from troubleshooter.llm.base import Provider
 from troubleshooter.llm.factory import create_client
@@ -45,12 +44,26 @@ def record(engine: LLMEngine, scenario: Scenario) -> tuple[Diagnosis, Report | N
     return diagnosis, report
 
 
-def run_info(provider: Provider, model: str, prompts: Prompts, on: date) -> RunInfo:
-    """Describe the run: the provider, model and every prompt version the engine had."""
+def run_info(
+    provider: Provider, model: str, prompts: Prompts, on: date, root: Path = config.PROMPTS_DIR
+) -> RunInfo:
+    """Describe the run: the provider, model, and every prompt version the engine had.
+
+    Each prompt file's fingerprint is kept too, so a later edit to it can be caught.
+    """
     versions = {
         getattr(prompts, f.name).id: getattr(prompts, f.name).version for f in fields(prompts)
     }
-    return RunInfo(provider=provider.value, model=model, prompt_versions=versions, recorded_on=on)
+    return RunInfo(
+        provider=provider.value,
+        model=model,
+        prompt_versions=versions,
+        prompt_fingerprints={
+            prompt_id: prompt_fingerprint(root, prompt_id, version)
+            for prompt_id, version in versions.items()
+        },
+        recorded_on=on,
+    )
 
 
 def sample_files(diagnosis: Diagnosis, report: Report | None, run: RunInfo) -> dict[str, str]:
@@ -88,15 +101,13 @@ def save(folder: Path, files: dict[str, str], keys: list[str], overwrite: bool) 
 
 
 def read_scenario(folder: Path) -> Scenario:
-    """Return the author's scenario from the sample folder, refusing the placeholder."""
+    """Return the author's scenario from the sample folder."""
     meta_path = folder / "scenario.yaml"
     if not meta_path.is_file():
         raise SystemExit(f"No scenario.yaml in {folder.name}. Write the scenario first.")
     meta = yaml.safe_load(meta_path.read_text(encoding="utf-8"))
     if not isinstance(meta, dict):
         raise SystemExit(f"{folder.name}/scenario.yaml is not a mapping")
-    if meta.get("badge") == ReportSource.PLACEHOLDER.value:
-        raise SystemExit("The placeholder sample is hand-written and is never recorded over")
     return Scenario.model_validate(meta.get("scenario"))
 
 

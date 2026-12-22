@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permits portal growing past its budget</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2328; background: #fff; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { margin-bottom: 0.25rem; }
+  h2 { border-bottom: 1px solid #d0d7de; padding-bottom: 0.25rem; margin-top: 2rem; }
+  table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; font-size: 0.9rem; }
+  th, td { border: 1px solid #d0d7de; padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; }
+  th { background: #f6f8fa; }
+  .meta { color: #59636e; margin: 0.25rem 0; }
+  .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 0.75rem; font-weight: 600; font-size: 0.85rem; border: 1px solid currentColor; }
+  .good, .recorded { color: #1a7f37; background: #dafbe1; }
+  .problematic { color: #9a6700; background: #fff8c5; }
+  .at_risk { color: #cf222e; background: #ffebe9; }
+  .live { color: #0969da; background: #ddf4ff; }
+  .warning { color: #cf222e; font-weight: 600; }
+  .scenario, .update, .note { white-space: pre-wrap; }
+  .update { background: #f6f8fa; border-radius: 0.375rem; padding: 0.75rem; }
+  @media print {
+    body { margin: 0; max-width: none; font-size: 10pt; }
+    h2 { break-after: avoid; }
+    table, tr, .update { break-inside: avoid; }
+    .badge { border-width: 2px; }
+  }
+</style>
+</head>
+<body>
+<h1>Permits portal growing past its budget</h1>
+<p class="meta">Report type: <span class="badge recorded">Recorded AI run, reviewed by the author</span></p>
+<p class="meta">Generated: 2026-01-02 03:04 UTC</p>
+
+<h2>Scenario</h2>
+<p class="scenario">We are six months into building an online building-permits portal for a regional government, on a fixed-price contract of €840,000. Go-live is fixed at 1 March 2027 because a new regulation ends paper submissions on that date. The contract has a penalty of €4,000 per working day of delay. The signed scope had 46 user stories across new permits, renovations and status tracking. Since July the client’s product owner has added 19 stories through requests made in sprint reviews. They include payment integration with the treasury system and a mobile document upload. None went through change control and none were priced. Total scope has grown from 310 to 455 story points. About 140 points are done, so 315 remain. After a slow start on design and infrastructure, the team of seven now delivers about 28 points per two-week sprint, and 62% of the budget is spent.
+The treasury integration needs a test environment the client promised for September. It still does not exist. Two developers have worked over 50 hours a week for the last month. Last week our account manager told the client’s director that delivery is on track. The steering committee meets on 3 December.</p>
+<h3>Key points</h3>
+<ul>
+  <li>The numbers don’t close: about 7 sprints at 28 points cannot clear the 315 remaining points before 1 March</li>
+  <li>19 unpriced stories with no change control, and the need to rebaseline scope with the client</li>
+  <li>The missing treasury test environment is a client-side blocker on scope that was never agreed</li>
+  <li>Overtime is not sustainable, and the “on track” message must be corrected before 3 December</li>
+  <li>Weigh the penalty clause against a reduced MVP for the regulatory date</li>
+</ul>
+
+<h2>Health dashboard</h2>
+<p>Overall: <span class="badge at_risk">At Risk</span></p>
+<table>
+  <tr><th>Dimension</th><th>Status</th><th>Rationale</th></tr>
+  <tr><td>Schedule</td><td><span class="badge at_risk">At Risk</span></td><td>At Risk. 315 points remain at about 28 per sprint, which is roughly 11 sprints of work. Only about 7 sprints remain before 1 March 2027, so the full scope cannot be finished in time. The main cause is the 145 points of added scope with no change to the date. The missing test environment also blocks the payment work (S1, S2, S3, S5).</td></tr>
+  <tr><td>Scope</td><td><span class="badge at_risk">At Risk</span></td><td>At Risk. Scope grew 47%, from 310 to 455 points, through 19 unpriced stories that bypassed change control (S1). The fixed price and fixed go-live did not change (S2).</td></tr>
+  <tr><td>Quality</td><td><span class="badge at_risk">At Risk</span> <span class="badge">Human-adjusted</span></td><td>Problematic. The scenario gives no defect, test coverage or review data, so quality cannot be confirmed as sound. Integration testing is blocked until the treasury test environment exists (S5).<br><em>Note: QA found 17 open defects.</em></td></tr>
+  <tr><td>Risk control</td><td><span class="badge at_risk">At Risk</span></td><td>At Risk. Change control was bypassed, no risk response is recorded, and the penalty exposure of 4,000 euros per working day is not managed (S1, S2).</td></tr>
+  <tr><td>Stakeholder confidence</td><td><span class="badge at_risk">At Risk</span></td><td>At Risk. The client director was told last week that delivery is on track, which the facts do not support (S7). Correcting this will be harder the longer it waits.</td></tr>
+</table>
+
+<h2>Risk register</h2>
+<table>
+  <tr><th>ID</th><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Score</th><th>Owner</th><th>Mitigation</th><th>Escalation</th><th>Signals</th></tr>
+  <tr><td>R1</td><td>Remaining 315 points cannot be delivered by 1 March 2027 at the current pace of about 28 points per sprint, so the regulatory go-live is missed and penalties accrue.</td><td>5</td><td>5</td><td>25</td><td>Project manager</td><td>Re-baseline the scope to a regulatory core that fits the remaining capacity, agree the cut with the client in writing, and set a fixed go-live scope list before the 3 December steering committee.</td><td>Steering</td><td>S2, S3, S4</td></tr>
+  <tr><td>R2</td><td>Further unpriced scope additions continue through sprint reviews, widening the gap between the fixed price and the real cost of delivery.</td><td>5</td><td>4</td><td>20</td><td>Project manager</td><td>Stop accepting new stories in sprint reviews. Route every request through a written change request with an estimate and price, and get client approval before it enters a sprint.</td><td>Steering</td><td>S1, S2</td></tr>
+  <tr><td>R3 <span class="badge">Human-adjusted</span></td><td>The treasury integration stays blocked because the client-promised test environment for September does not exist, so payment integration cannot be tested before go-live.</td><td>4</td><td>5</td><td>20</td><td>Client product owner</td><td>Ask the client for a committed date for the environment in writing. Payment is deferred until after go-live, so the 1 March release does not depend on it.</td><td>Sponsor</td><td>S5</td></tr>
+  <tr><td>R4</td><td>The client director holds an optimistic view of delivery, so a later correction could damage trust and make the decisions needed harder to get.</td><td>4</td><td>3</td><td>12</td><td>Account manager</td><td>Tell the client director before 3 December that the &#34;on track&#34; message was wrong. Trust will suffer more if they find out for themselves at the steering committee. Send the client director a factual status that shows remaining points, velocity, the blocked integration and the go-live risk, and agree a fortnightly reporting rhythm.</td><td>Sponsor</td><td>S7, S4</td></tr>
+  <tr><td>R5</td><td>Two developers are working over 50 hours a week, which risks burnout, resignation and further slowdown of delivery.</td><td>4</td><td>3</td><td>12</td><td>Delivery lead</td><td>Set a weekly hours limit, rebalance the work across the team of seven, and remove blockers that force extra hours. Track weekly hours and review them with the project manager.</td><td>Sponsor</td><td>S6, S3</td></tr>
+</table>
+
+<h2>Recovery plan</h2>
+<p>The three sprints are sequenced for the best fix and use of resources.</p>
+<h3>Sprint 1, weeks 1–2: Stabilize</h3>
+<p>Stop the scope and status situation getting worse and make the real position visible to the client.</p>
+<table>
+  <tr><th>Action</th><th>Owner</th><th>Success signal</th></tr>
+  <tr><td>Freeze scope: no new story enters a sprint without a signed change request.</td><td>Project manager</td><td>Sprint backlog at the end of sprint 2 contains no story that lacks an approved change request.</td></tr>
+  <tr><td>Cut overtime for the two developers working over 50 hours a week by moving work to other team members.</td><td>Delivery lead</td><td>Both developers log under 45 hours a week for two consecutive weeks.</td></tr>
+  <tr><td>Send the client director a factual status showing 315 remaining points, current velocity and the blocked treasury integration.</td><td>Account manager</td><td>Written status is accepted by the client director and a review date is agreed.</td></tr>
+  <tr><td>Obtain a written commitment from the client on the date for the treasury test environment.</td><td>Client product owner</td><td>A dated commitment for the test environment is recorded in the project log.</td></tr>
+</table>
+<h3>Sprint 2, weeks 3–4: Recover</h3>
+<p>Agree a re-baselined scope and deliverable plan that fits the remaining capacity before 1 March 2027.</p>
+<table>
+  <tr><th>Action</th><th>Owner</th><th>Success signal</th></tr>
+  <tr><td>Price the 19 added stories through a change request and agree which of them stay in the 1 March release.</td><td>Project manager</td><td>Signed change request covering all 19 stories, with each one marked in scope for 1 March or deferred.</td></tr>
+  <tr><td>Agree the 1 March scope list with the client. Our proposal is to defer payment integration and mobile document upload until after go-live, because neither was in the signed scope and payment is blocked by the missing test environment. If permits require a fee, agree with the client to keep using the current payment method until online payment is ready.</td><td>Delivery lead</td><td>Written scope list for 1 March whose total points fit the remaining sprints at the measured velocity.</td></tr>
+</table>
+<h3>Sprint 3, weeks 5–6: Sustain</h3>
+<p>Keep the project on the agreed plan and stop the same problems from coming back.</p>
+<table>
+  <tr><th>Action</th><th>Owner</th><th>Success signal</th></tr>
+  <tr><td>Keep change control in force so that every new story is logged, estimated, priced and approved.</td><td>Project manager</td><td>Sprint 6 review shows zero stories added without an approved change request.</td></tr>
+  <tr><td>Report measured velocity and remaining points at every sprint review and compare them with the plan.</td><td>Delivery lead</td><td>Each sprint review shows velocity and remaining points, with variance from plan under 10 percent.</td></tr>
+  <tr><td>Run a go/no-go readiness check for the regulatory cutover on 1 March 2027.</td><td>Project manager</td><td>Readiness checklist for 1 March is complete and signed off at the end of sprint 6.</td></tr>
+</table>
+
+<h2>Stakeholder updates</h2>
+<h3>Executive</h3>
+<p class="update">The project will not deliver the full current scope by 1 March 2027 at the present pace. At the 3 December steering committee we need a decision to re-baseline scope with the client, including a priced change request for the 19 added stories and an agreed core scope for go-live. Without that decision, we are likely to miss 1 March, and a penalty of 4,000 euros per working day would then start.</p>
+<h3>Delivery team</h3>
+<p class="update">Scope will be frozen, so new requests are no longer added to sprints without a change request. Two developers will move back below 45 hours a week, and work will be rebalanced across the team. Your priority is the 1 March core scope, and we will confirm the list in writing. Treasury integration is paused until after go-live, so please focus on the 1 March scope.</p>
+<h3>Customer</h3>
+<p class="update">We want to be open about where the project stands. Last week we told you that delivery was on track. That was not accurate, and we want to correct it before the steering committee on 3 December. The scope grew during the build, and this has pushed the work beyond what can be delivered by 1 March 2027 at the current pace. We are proposing to agree a core release for the regulatory deadline, with the remaining features scheduled afterwards, and we will confirm the details with you in writing. We also need a firm date for the test environment needed for the treasury integration.</p>
+
+<h2>Decision memo</h2>
+<h3>Context</h3>
+<p>The project has 315 points remaining against a fixed go-live of 1 March 2027, with a penalty of 4,000 euros per working day of delay. The current velocity cannot deliver the full scope in time. The decision must be made at the 3 December steering committee so that the client can agree the change before the sprints needed for go-live are committed.</p>
+<table>
+  <tr><th>Option</th><th>Trade-offs</th></tr>
+  <tr><td>Keep the full scope and the fixed date, and continue with current capacity</td><td>Keeps everything the client has asked for, but the team cannot deliver 315 points at 28 points per sprint by 1 March. It means continued overtime, certain penalties and a larger gap between the fixed price and actual cost. At the current pace, the full scope would finish about 8 to 9 weeks late, which means roughly €170,000 in penalties.</td></tr>
+  <tr><td>Re-baseline with the client: agree a priced change request and a core scope for 1 March, deferring the rest</td><td>Protects the regulatory deadline and the fixed price with a clear scope cut, but the client may refuse to pay for or defer features. It needs a formal change request and an honest status conversation with the client director.</td></tr>
+  <tr><td>Add people to the team to increase delivery speed</td><td>Could raise capacity, but new people need onboarding and will slow the current team in the short term. The fixed price is already 62 percent spent, so added cost would fall on the supplier unless the client agrees to pay for it.</td></tr>
+</table>
+<h3>Recommendation</h3>
+<p>Choose option 2. Agree a priced change request and a core scope for 1 March 2027, with the remaining stories scheduled after go-live. This is the only option that protects the regulatory deadline without relying on sustained overtime or unfunded hiring. It must be taken to the client before the 3 December steering committee so that the committee can confirm it.</p>
+<h3>Success metrics</h3>
+<ul>
+  <li>Priced change request for the 19 added stories sent to the client before 3 December, with signature targeted for 10 December and no later than 17 December, to allow for slow government approval</li>
+  <li>Agreed 1 March scope list whose points fit the remaining sprints at measured velocity</li>
+  <li>Zero stories added to sprints without an approved change request from the decision date onwards</li>
+  <li>Both overworked developers below 45 hours a week for two consecutive weeks</li>
+  <li>Written date for the treasury test environment confirmed by the client</li>
+</ul>
+
+<h2>RACI matrix</h2>
+<table>
+  <tr><th>Activity</th><th>Project manager</th><th>Delivery lead</th><th>Client product owner</th><th>Account manager</th><th>Client director</th><th>Steering committee</th><th>Sponsor</th><th>Check</th></tr>
+  <tr><td>Enforce scope freeze and change control</td><td>A</td><td>R</td><td>C</td><td>I</td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>Re-baseline and price the 19 added stories</td><td>A</td><td></td><td>C</td><td>R</td><td>I</td><td></td><td></td><td></td></tr>
+  <tr><td>Confirm date for the treasury test environment</td><td>I</td><td>R</td><td>A</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>Agree 1 March scope list and defer payment and mobile upload</td><td>R</td><td>R</td><td>C</td><td></td><td></td><td>A</td><td></td><td></td></tr>
+  <tr><td>Reduce developer overtime and rebalance work</td><td>A</td><td>R</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>Send factual status to the client director</td><td>R</td><td></td><td></td><td>A</td><td>I</td><td></td><td></td><td></td></tr>
+  <tr><td>Prepare decision pack for the 3 December steering committee</td><td>A</td><td></td><td></td><td>R</td><td></td><td>I</td><td></td><td></td></tr>
+  <tr><td>Track velocity and remaining points at sprint reviews</td><td>A</td><td>R</td><td></td><td></td><td></td><td>I</td><td></td><td></td></tr>
+  <tr><td>Go-live comms <span class="badge">Human-adjusted</span></td><td>A</td><td></td><td></td><td></td><td></td><td></td><td>A</td><td><span class="warning">Needs exactly one A</span></td></tr>
+</table>
+
+<h2>What I changed</h2>
+<p class="note">- **Set an earlier target for signing the change request.** Government approvals can be slow, so I aim for 10 December to have it signed by 17 December at the latest.
+- **Explained why we should tell the client that the &#34;on track&#34; message was wrong.** If we don&#39;t, the risk of hurting their trust is higher.
+- **Added why the project can&#39;t finish in time.** The draft said the time looked too thin, but not what caused it: 145 points of added scope with no change to the date.</p>
+</body>
+</html>
