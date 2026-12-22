@@ -28,7 +28,7 @@
       "likelihood": 5,
       "impact": 5,
       "owner": "Project manager",
-      "mitigation": "Get the date in writing with a named processor owner, and set a fallback date for the board. Ask the processor for a written recovery plan with dated milestones.",
+      "mitigation": "The fee is paid, but the processor earns nothing from card payments until launch, and it wants this launch as a reference. Use that: take the issue to the processor's senior management, ask for the 12 December date in writing with weekly progress dates, and ask for a credit against future fees for each further week of delay. Set a fallback date for the board in case the processor misses again.",
       "escalation": "steering",
       "signal_ids": [
         "S1",
@@ -43,7 +43,7 @@
       "likelihood": 4,
       "impact": 4,
       "owner": "Marketing lead",
-      "mitigation": "Ask the campaign provider for the exact penalty and any option to move the start date. Record the decision before 18 December.",
+      "mitigation": "Ask the campaign provider by 11 December whether the booking can move to March. If it cannot, or there is no written answer by 16 December, cancel in writing before 18 December.",
       "escalation": "sponsor",
       "signal_ids": [
         "S4",
@@ -69,7 +69,7 @@
       "likelihood": 4,
       "impact": 4,
       "owner": "Project manager",
-      "mitigation": "Ask the manufacturer whether it can print from provisional card range details, and agree the earliest print start in writing.",
+      "mitigation": "Ask the manufacturer whether it can print from provisional card range details, and agree the earliest print start in writing. Ask the processor to send the final card range details by 9 February at the latest, ideally together with the API, so the cards are ready for the 16 March launch. Remind the processor at each weekly call, and escalate to its senior management if the details are still missing a week before the deadline.",
       "escalation": "sponsor",
       "signal_ids": [
         "S6"
@@ -77,11 +77,11 @@
     },
     {
       "id": "R5",
-      "description": "Testing and certification leave little or no slack before the public date, so any further delay pushes launch past 15 January 2027.",
+      "description": "Testing and certification could take longer than planned and use up the three to four weeks of buffer before 16 March, which would push the launch again.",
       "likelihood": 4,
       "impact": 4,
       "owner": "QA lead",
-      "mitigation": "Prepare the test plan and sandbox so testing starts on the day the production API arrives. Book the scheme certification slot as early as possible.",
+      "mitigation": "Prepare the test plan and sandbox so testing starts on the day the production API arrives. Book the scheme certification slot as early as possible. Check progress each week against the two checkpoints: testing done by 23 January and certification by 20 February.",
       "escalation": "sponsor",
       "signal_ids": [
         "S5",
@@ -106,7 +106,7 @@
       "goal": "Stop spending and lock in the processor date before the board meets and the 18 December campaign deadline.",
       "actions": [
         {
-          "description": "Obtain the 12 December API date in writing, naming a processor owner and the consequence of another slip.",
+          "description": "Take the issue to the processor's senior management and get the 12 December API date in writing, with weekly progress dates and a credit against future fees for each further week of delay.",
           "owner": "Project manager",
           "success_signal": "A written processor commitment is on file, or the board is told the date is still unconfirmed."
         },
@@ -116,9 +116,14 @@
           "success_signal": "Timesheets show most effort on API readiness, test preparation and certification."
         },
         {
-          "description": "Get the exact cancellation penalty and any option to move the campaign start date.",
+          "description": "Ask the campaign provider by 11 December whether the booking can move to March, and cancel in writing before 18 December if it cannot or does not answer by 16 December.",
           "owner": "Marketing lead",
-          "success_signal": "A written penalty figure and moved-date options are on file before 18 December."
+          "success_signal": "Before 18 December, the provider has confirmed the move to March in writing, or the cancellation notice has been sent."
+        },
+        {
+          "description": "Send the waitlist message to all 2,300 businesses by 11 December, after the board decides, and answer replies within two working days.",
+          "owner": "Marketing lead",
+          "success_signal": "The message has reached every waitlisted business by 11 December, and replies are tracked."
         }
       ]
     },
@@ -139,6 +144,11 @@
           "description": "Book the card scheme certification slot and confirm its lead time.",
           "owner": "Compliance lead",
           "success_signal": "The certification slot is confirmed in writing with its date."
+        },
+        {
+          "description": "Hold a weekly call with the processor until launch, covering the API, the card range details and certification, and send a written summary after each call. Escalate to the processor's senior management whenever a promised date is missed.",
+          "owner": "Vendor lead",
+          "success_signal": "Every weekly call has a written summary, and each missed date was escalated within two working days."
         }
       ]
     },
@@ -164,9 +174,9 @@
     }
   },
   "stakeholder_updates": {
-    "executive": "The board needs to decide on 4 December whether to move the 15 January 2027 public launch date and to change the campaign before 18 December. The processor date is verbal, and on the stated figures testing and certification end after 15 January.",
+    "executive": "The board needs to decide on 4 December whether to move the 15 January 2027 public launch date and to change the campaign before 18 December. The processor date is verbal, and on the stated figures testing and certification end after 15 January. The earliest realistic launch is late February 2027, and we recommend planning for 16 March.",
     "delivery_team": "From now, secondary features pause and effort moves to API readiness, test preparation and certification. Raise blockers early in the daily check-in. No one is being blamed for the processor delay.",
-    "customer": "We are confirming a revised launch timing for the corporate expense card. Our card processor has a delivery date that we are verifying in writing. We will confirm the new launch date once it is secure, and we will tell you first if the timing changes again."
+    "customer": "Our corporate expense card will not launch on 15 January as we announced. We will only launch once every card payment has been fully tested, and that takes longer than planned. We now expect to launch in March 2027 and will confirm the exact date by the end of January. You keep your place on the waitlist, and you will hear from us first if anything changes."
   },
   "decision_memo": {
     "context": "The board meets on 4 December, before the processor's verbal 12 December API date. The campaign can be cancelled at a lower cost only until 18 December. On the stated figures, six weeks of testing and three to four weeks of certification put launch after 15 January 2027.",
@@ -184,7 +194,7 @@
         "trade_offs": "Avoids committing to a date that is not yet secure, but delays all remaining work and the campaign decision cannot wait past 18 December."
       }
     ],
-    "recommendation": "Option 2. Set the new public date from the written processor date plus six weeks of testing and three to four weeks of certification, with a buffer the board agrees, and move or cut the campaign before 18 December. This is the only option consistent with the stated timeline. If the processor cannot confirm in writing, the board should still approve the move and treat the date as unconfirmed.",
+    "recommendation": "Option 2. If the processor delivers on 12 December, testing ends around 23 January and certification by 20 February at the latest, using the full four weeks because the card network controls that timing. So the earliest realistic launch is late February 2027. Testing may finish sooner if the sandbox tests are done before the API arrives, but the plan should not count on it. We recommend planning for 16 March, which leaves about three to four weeks for another delay. If the processor slips by more than that, the date moves with it. Do not run the campaign in January. By 11 December, ask the campaign provider whether the booking can move to March. If it can, move it. If it cannot, or there is no written answer by 16 December, cancel in writing before 18 December, because cancelling later costs 40% of the booking, which is €72,000, for a campaign that would advertise a card nobody can get yet. This is the only option consistent with the stated timeline. If the processor cannot confirm in writing, the board should still approve the move and treat the date as unconfirmed.",
     "success_metrics": [
       "A written processor API date is received before 18 December",
       "The campaign decision is recorded before 18 December, with no cancellation penalty or a penalty below the 40% figure",
@@ -247,6 +257,44 @@
         {
           "role": "Finance lead",
           "code": "C"
+        }
+      ]
+    },
+    {
+      "activity": "Tell the waitlisted businesses about the new launch timing",
+      "assignments": [
+        {
+          "role": "Sponsor",
+          "code": "A"
+        },
+        {
+          "role": "Marketing lead",
+          "code": "R"
+        },
+        {
+          "role": "Project manager",
+          "code": "C"
+        }
+      ]
+    },
+    {
+      "activity": "Run the weekly processor call and written summary",
+      "assignments": [
+        {
+          "role": "Project manager",
+          "code": "A"
+        },
+        {
+          "role": "Vendor lead",
+          "code": "R"
+        },
+        {
+          "role": "Commercial lead",
+          "code": "C"
+        },
+        {
+          "role": "Sponsor",
+          "code": "I"
         }
       ]
     },

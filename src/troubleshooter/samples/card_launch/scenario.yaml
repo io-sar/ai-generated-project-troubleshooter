@@ -24,3 +24,9 @@ scenario:
     - "Get a written commitment from the processor and use the leverage that remains despite the upfront payment"
     - "Give the board on 4 December a realistic replanned date and options"
     - "Plan how to communicate with the 2,300 waitlisted businesses"
+covered_by:
+  - "Decision memo; Risk R5; executive update"
+  - "Risk R2; Stabilize action 3; decision memo"
+  - "Risk R1; Stabilize action 1; Recover action 4"
+  - "Decision memo; executive update"
+  - "Stabilize action 4; customer update"
