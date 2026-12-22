@@ -57,7 +57,6 @@ BadgeColor = Literal["green", "blue", "orange", "red"]
 _SOURCE_COLORS: dict[ReportSource, BadgeColor] = {
     ReportSource.RECORDED: "green",
     ReportSource.LIVE: "blue",
-    ReportSource.PLACEHOLDER: "orange",
 }
 
 _LABEL_COLORS: dict[HealthLabel, BadgeColor] = {
@@ -85,7 +84,7 @@ def recorded_with_default_model(run: RunInfo) -> bool:
 def render_report_header(sample: Sample) -> None:
     """Show the badge, the sample's title, its scenario and its key points."""
     render_badge(sample.badge)
-    if sample.run is not None and recorded_with_default_model(sample.run):
+    if recorded_with_default_model(sample.run):
         st.caption(t("badge.default_model_note", model=plain(sample.run.model)))
     st.header(sample.title, anchor=False)
     st.subheader(t("report.scenario"), anchor=False)
@@ -292,19 +291,16 @@ def _apply_edits(save: Callable[[], None], column_label: Callable[[str], str]) -
     st.rerun()
 
 
-def render_under_the_hood(
-    report: Report | None, diagnosis: Diagnosis, run: RunInfo | None = None
-) -> None:
+def render_under_the_hood(report: Report | None, diagnosis: Diagnosis, run: RunInfo) -> None:
     """Show the numbers and data behind the result, for readers who want the detail.
 
     `report` is None for a project that got no full report, so there are no scores.
     `run` says how a recorded sample was made, so a reader can trace it to the model and
-    prompts. Samples that weren't recorded from a model, such as the placeholder, have none.
+    prompts.
     """
     with st.expander(t("hood.title")):
         st.markdown(f"**{t('hood.engine')}:** {t('hood.sample_engine')}")
-        if run is not None:
-            render_run(run)
+        render_run(run)
         if report is not None:
             render_scores(report.health)
         st.markdown(f"**{t('hood.signals')}**")

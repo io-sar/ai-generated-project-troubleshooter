@@ -44,43 +44,45 @@ def export_input(sample: Sample, *, with_note: bool = True) -> ExportInput:
     )
 
 
+# The first heading in the permits sample's "What I changed" note.
+NOTE_HEADING = "Set an earlier target for signing the change request."
+
+
 @pytest.fixture(scope="module")
-def placeholder() -> Sample:
-    return load_sample(SAMPLES_DIR, "placeholder")
+def permits() -> Sample:
+    return load_sample(SAMPLES_DIR, "permits")
 
 
 @pytest.mark.parametrize("extension", RENDERERS)
-def test_export_matches_snapshot(placeholder: Sample, extension: str) -> None:
-    output = RENDERERS[extension](export_input(placeholder))
-    snapshot = SNAPSHOTS / f"placeholder.{extension}"
+def test_export_matches_snapshot(permits: Sample, extension: str) -> None:
+    output = RENDERERS[extension](export_input(permits))
+    snapshot = SNAPSHOTS / f"permits.{extension}"
     if os.environ.get("UPDATE_SNAPSHOTS") == "1":
         snapshot.write_text(output, encoding="utf-8", newline="\n")
     assert output == snapshot.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("extension", RENDERERS)
-def test_export_shows_badge_timestamp_and_note(placeholder: Sample, extension: str) -> None:
-    output = RENDERERS[extension](export_input(placeholder))
+def test_export_shows_badge_timestamp_and_note(permits: Sample, extension: str) -> None:
+    output = RENDERERS[extension](export_input(permits))
 
     timestamp = {"md": r"2026\-01\-02 03\:04 UTC", "html": "2026-01-02 03:04 UTC"}
 
-    assert t("badge.placeholder") in output
+    assert t("badge.recorded") in output
     assert timestamp[extension] in output
     assert t("compare.changes") in output
 
 
 @pytest.mark.parametrize("extension", RENDERERS)
-def test_note_section_is_left_out_when_there_is_no_note(
-    placeholder: Sample, extension: str
-) -> None:
-    output = RENDERERS[extension](export_input(placeholder, with_note=False))
+def test_note_section_is_left_out_when_there_is_no_note(permits: Sample, extension: str) -> None:
+    output = RENDERERS[extension](export_input(permits, with_note=False))
 
     assert t("compare.changes") not in output
 
 
-def test_timestamp_is_shown_in_utc(placeholder: Sample) -> None:
+def test_timestamp_is_shown_in_utc(permits: Sample) -> None:
     athens = timezone(timedelta(hours=2))
-    data = export_input(placeholder)
+    data = export_input(permits)
     local = ExportInput(**{**data.__dict__, "generated_at": FIXED_CLOCK.astimezone(athens)})
 
     assert "03:04 UTC" in render_html(local)
@@ -88,27 +90,27 @@ def test_timestamp_is_shown_in_utc(placeholder: Sample) -> None:
 
 @pytest.mark.parametrize("extension", RENDERERS)
 def test_note_markdown_is_kept_in_markdown_and_escaped_in_html(
-    placeholder: Sample, extension: str
+    permits: Sample, extension: str
 ) -> None:
-    output = RENDERERS[extension](export_input(placeholder))
+    output = RENDERERS[extension](export_input(permits))
 
     if extension == "md":
-        assert "- **Added risk R4**" in output
+        assert f"- **{NOTE_HEADING}**" in output
     else:
         assert "<strong>" not in output
-        assert "**Added risk R4**" in output
+        assert f"**{NOTE_HEADING}**" in output
 
 
-def test_export_files_end_with_one_newline_and_no_trailing_spaces(placeholder: Sample) -> None:
+def test_export_files_end_with_one_newline_and_no_trailing_spaces(permits: Sample) -> None:
     for render in RENDERERS.values():
-        for data in (export_input(placeholder), edited_input(placeholder)):
+        for data in (export_input(permits), edited_input(permits)):
             output = render(data)
             assert output.endswith("\n") and not output.endswith("\n\n")
             assert all(line == line.rstrip() for line in output.splitlines())
 
 
 def edited_report(sample: Sample) -> Report:
-    """The placeholder's final version after a fixed set of visitor edits."""
+    """The sample's final version after a fixed set of visitor edits."""
     original = sample.final
     assert original is not None
     rows = [risk.model_dump(exclude={"human_adjusted"}) for risk in original.risks]
@@ -129,9 +131,9 @@ def edited_input(sample: Sample) -> ExportInput:
 
 
 @pytest.mark.parametrize("extension", RENDERERS)
-def test_edited_export_matches_snapshot(placeholder: Sample, extension: str) -> None:
-    output = RENDERERS[extension](edited_input(placeholder))
-    snapshot = SNAPSHOTS / f"placeholder-edited.{extension}"
+def test_edited_export_matches_snapshot(permits: Sample, extension: str) -> None:
+    output = RENDERERS[extension](edited_input(permits))
+    snapshot = SNAPSHOTS / f"permits-edited.{extension}"
     if os.environ.get("UPDATE_SNAPSHOTS") == "1":
         snapshot.write_text(output, encoding="utf-8", newline="\n")
     assert output == snapshot.read_text(encoding="utf-8")
@@ -144,9 +146,9 @@ MARKERS = {
 
 
 @pytest.mark.parametrize("extension", RENDERERS)
-def test_each_edited_item_is_marked_once(placeholder: Sample, extension: str) -> None:
-    unedited = RENDERERS[extension](export_input(placeholder))
-    edited = RENDERERS[extension](edited_input(placeholder))
+def test_each_edited_item_is_marked_once(permits: Sample, extension: str) -> None:
+    unedited = RENDERERS[extension](export_input(permits))
+    edited = RENDERERS[extension](edited_input(permits))
 
     # One risk, one RACI row and one health dimension were edited.
     assert MARKERS[extension] not in unedited
@@ -160,17 +162,15 @@ def test_each_edited_item_is_marked_once(placeholder: Sample, extension: str) ->
         ("html", "<br><em>Note: QA found 17 open defects.</em></td>"),
     ],
 )
-def test_health_note_follows_the_ai_rationale(
-    placeholder: Sample, extension: str, note: str
-) -> None:
-    output = RENDERERS[extension](edited_input(placeholder))
+def test_health_note_follows_the_ai_rationale(permits: Sample, extension: str, note: str) -> None:
+    output = RENDERERS[extension](edited_input(permits))
 
     assert note in output
 
 
 @pytest.mark.parametrize("extension", RENDERERS)
-def test_raci_row_without_one_accountable_is_flagged(placeholder: Sample, extension: str) -> None:
-    output = RENDERERS[extension](edited_input(placeholder))
+def test_raci_row_without_one_accountable_is_flagged(permits: Sample, extension: str) -> None:
+    output = RENDERERS[extension](edited_input(permits))
 
     assert output.count(t("raci.needs_one_a")) == 1
 
@@ -178,8 +178,8 @@ def test_raci_row_without_one_accountable_is_flagged(placeholder: Sample, extens
 # Where the report covers each key point
 
 
-def test_each_key_point_shows_where_the_report_covers_it(placeholder: Sample) -> None:
-    sample = placeholder
+def test_each_key_point_shows_where_the_report_covers_it(permits: Sample) -> None:
+    sample = permits
     where = tuple(f"R{n}" for n, _ in enumerate(sample.scenario.key_points, start=1))
     data = dataclasses.replace(export_input(sample), covered_by=where)
 
@@ -192,8 +192,8 @@ def test_each_key_point_shows_where_the_report_covers_it(placeholder: Sample) ->
         assert f"<li>{point} <em>({covered})</em></li>" in html
 
 
-def test_covered_by_text_is_escaped(placeholder: Sample) -> None:
-    sample = placeholder
+def test_covered_by_text_is_escaped(permits: Sample) -> None:
+    sample = permits
     hostile = ("<script>alert(1)</script> [x](http://evil.example)",) * len(
         sample.scenario.key_points
     )
@@ -203,7 +203,7 @@ def test_covered_by_text_is_escaped(placeholder: Sample) -> None:
     assert "[x](http://evil.example)" not in render_markdown(data)
 
 
-def test_key_points_without_coverage_show_no_covered_by_line(placeholder: Sample) -> None:
-    data = export_input(placeholder)
+def test_key_points_without_coverage_show_no_covered_by_line(permits: Sample) -> None:
+    data = export_input(permits)
 
     assert t("report.covered_by", where="") not in render_markdown(data)

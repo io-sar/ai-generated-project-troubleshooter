@@ -19,7 +19,7 @@ from troubleshooter.domain.models import (
     Scenario,
 )
 
-from .report_data import diagnosis_data, health_data, report_data, risk_data
+from .report_data import diagnosis_data, health_data, report_data, risk_data, run_data
 
 
 def test_valid_report_loads_with_codes_as_enums() -> None:
@@ -212,6 +212,7 @@ def test_sample_has_both_draft_and_final_or_neither(missing: str) -> None:
         "draft": report_data(),
         "final": report_data(),
         "changes": "Note.",
+        "run": run_data(),
     }
     Sample.model_validate(data)
     del data[missing]
@@ -235,6 +236,7 @@ def sample_with_coverage(covered_by: list[str]) -> dict[str, Any]:
         "final": report_data(),
         "changes": "Note.",
         "covered_by": covered_by,
+        "run": run_data(),
     }
 
 

@@ -207,13 +207,6 @@ def test_missing_scenario_stops_with_a_hint(script: ModuleType, tmp_path: Path) 
         script.read_scenario(tmp_path / "crm")
 
 
-def test_never_records_over_the_placeholder(script: ModuleType, tmp_path: Path) -> None:
-    write_meta(tmp_path / "placeholder", badge="placeholder")
-
-    with pytest.raises(SystemExit, match="placeholder"):
-        script.read_scenario(tmp_path / "placeholder")
-
-
 # The local key
 
 

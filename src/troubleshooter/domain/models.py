@@ -180,9 +180,9 @@ class RunInfo(DomainModel):
 class Sample(DomainModel):
     """A stored demo run: the scenario, the AI's diagnosis and draft, and the final version.
 
-    `changes` is the "What I changed" note, in Markdown. `run` is missing for the
-    placeholder sample, which wasn't recorded from a model. `draft` and `final` are both
-    missing for a project that got no full report, such as a healthy one.
+    `changes` is the "What I changed" note, in Markdown. `run` says how it was recorded.
+    `draft` and `final` are both missing for a project that got no full report, such as a
+    healthy one.
     `covered_by` says where the final version covers each key point, in the same order
     as `scenario.key_points`. The author writes it while reviewing the sample.
     """
@@ -196,7 +196,7 @@ class Sample(DomainModel):
     final: Report | None = None
     changes: Text
     covered_by: list[Text] = []
-    run: RunInfo | None = None
+    run: RunInfo
 
     @model_validator(mode="after")
     def _draft_and_final_come_together(self) -> Sample:

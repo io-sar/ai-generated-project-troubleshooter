@@ -90,3 +90,13 @@ def diagnosis_data() -> dict[str, Any]:
         ],
         "things_to_watch": [],
     }
+
+
+def run_data() -> dict[str, Any]:
+    return {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "prompt_versions": {"diagnose": "v1", "generate": "v1"},
+        "prompt_fingerprints": {"diagnose": "a" * 64, "generate": "b" * 64},
+        "recorded_on": "2026-11-19",
+    }

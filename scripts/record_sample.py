@@ -23,7 +23,6 @@ import yaml
 from local_secrets import contains_key, read_key
 
 from troubleshooter import config
-from troubleshooter.domain.codes import ReportSource
 from troubleshooter.domain.models import Diagnosis, Report, RunInfo, Scenario
 from troubleshooter.domain.triage import needs_report
 from troubleshooter.engines.llm_engine import LLMEngine, Prompts
@@ -102,15 +101,13 @@ def save(folder: Path, files: dict[str, str], keys: list[str], overwrite: bool) 
 
 
 def read_scenario(folder: Path) -> Scenario:
-    """Return the author's scenario from the sample folder, refusing the placeholder."""
+    """Return the author's scenario from the sample folder."""
     meta_path = folder / "scenario.yaml"
     if not meta_path.is_file():
         raise SystemExit(f"No scenario.yaml in {folder.name}. Write the scenario first.")
     meta = yaml.safe_load(meta_path.read_text(encoding="utf-8"))
     if not isinstance(meta, dict):
         raise SystemExit(f"{folder.name}/scenario.yaml is not a mapping")
-    if meta.get("badge") == ReportSource.PLACEHOLDER.value:
-        raise SystemExit("The placeholder sample is hand-written and is never recorded over")
     return Scenario.model_validate(meta.get("scenario"))
 
 

@@ -15,7 +15,7 @@ from troubleshooter.ui.state import (
     override_health,
 )
 
-from .report_data import diagnosis_data, report_data, risk_data
+from .report_data import diagnosis_data, report_data, risk_data, run_data
 
 
 def original_report() -> Report:
@@ -450,12 +450,13 @@ def make_sample(sample_id: str = "vendor") -> Sample:
         {
             "id": sample_id,
             "title": "Vendor slipping",
-            "badge": "placeholder",
+            "badge": "recorded",
             "scenario": {"project_type": "software_delivery", "text": "The vendor is late."},
             "diagnosis": diagnosis_data(),
             "draft": report.model_dump(),
             "final": report.model_dump(),
             "changes": "Nothing yet.",
+            "run": run_data(),
         }
     )
 

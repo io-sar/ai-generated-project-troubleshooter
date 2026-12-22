@@ -1,8 +1,8 @@
 """Stored demo runs: loading sample folders, and an engine that replays them.
 
 A sample folder holds ``scenario.yaml`` (title, badge and scenario), ``diagnosis.json``,
-``draft.json``, ``final.json`` and ``changes.md``, plus ``run.json`` when it was recorded
-from a model. Loading reads local files only.
+``draft.json``, ``final.json``, ``changes.md`` and ``run.json``, which says how it was
+recorded. Loading reads local files only.
 
 A folder is "in review" until the author adds ``final.json`` and ``changes.md``: it has
 been recorded but not reviewed, so it isn't offered as a sample yet. A project that got no
@@ -117,12 +117,11 @@ def load_sample(root: Path, sample_id: str) -> Sample:
         "id": sample_id,
         "diagnosis": _read(folder / "diagnosis.json", json.loads),
         "changes": _read(folder / CHANGES_FILE, str),
+        "run": _read(folder / RUN_FILE, json.loads),
     }
     if (folder / FINAL_FILE).is_file():
         data["draft"] = _read(folder / DRAFT_FILE, json.loads)
         data["final"] = _read(folder / FINAL_FILE, json.loads)
-    if (folder / RUN_FILE).is_file():
-        data["run"] = _read(folder / RUN_FILE, json.loads)
     try:
         sample = Sample.model_validate(data)
     except ValidationError as error:

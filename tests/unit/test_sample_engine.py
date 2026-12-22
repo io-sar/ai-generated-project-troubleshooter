@@ -21,10 +21,10 @@ from troubleshooter.engines.sample_engine import (
     recording_problems,
 )
 
-from .report_data import diagnosis_data, report_data
+from .report_data import diagnosis_data, report_data, run_data
 
 
-def meta_data(badge: str = "placeholder") -> dict[str, Any]:
+def meta_data(badge: str = "recorded") -> dict[str, Any]:
     return {
         "title": "Vendor dependency slipping",
         "badge": badge,
@@ -46,6 +46,7 @@ def write_sample(root: Path, sample_id: str = "vendor", **overrides: Any) -> Pat
         "draft.json": json.dumps(report_data()),
         "final.json": json.dumps(final),
         "changes.md": "I shortened the executive update.",
+        "run.json": json.dumps(run_data()),
     }
     files.update({name.replace("_", "."): text for name, text in overrides.items()})
     folder = root / sample_id
@@ -69,7 +70,7 @@ def test_loads_a_valid_sample(tmp_path: Path) -> None:
     sample = load_sample(tmp_path, "vendor")
 
     assert sample.id == "vendor"
-    assert sample.badge is ReportSource.PLACEHOLDER
+    assert sample.badge is ReportSource.RECORDED
     assert sample.scenario.key_points == ["Vendor slip"]
     assert sample.final is not None
     assert sample.final.stakeholder_updates.executive == "Edited by the author."
@@ -124,7 +125,7 @@ def test_path_like_ids_are_not_found(tmp_path: Path, sample_id: str) -> None:
         load_sample(tmp_path / "inner", sample_id)
 
 
-@pytest.mark.parametrize("missing", ["diagnosis.json", "draft.json"])
+@pytest.mark.parametrize("missing", ["diagnosis.json", "draft.json", "run.json"])
 def test_missing_recorded_file_names_the_file(tmp_path: Path, missing: str) -> None:
     folder = write_sample(tmp_path)
     (folder / missing).unlink()
@@ -161,26 +162,12 @@ def test_review_file_that_is_a_folder_does_not_count(tmp_path: Path) -> None:
 
 
 def test_loads_how_a_recorded_sample_was_run(tmp_path: Path) -> None:
-    run = {
-        "provider": "anthropic",
-        "model": "claude-haiku-5-5",
-        "prompt_versions": {"diagnose": "v1", "generate": "v1"},
-        "prompt_fingerprints": {"diagnose": "a" * 64, "generate": "b" * 64},
-        "recorded_on": "2026-11-19",
-    }
-    write_sample(tmp_path, run_json=json.dumps(run))
+    write_sample(tmp_path, run_json=json.dumps(run_data()))
 
     sample = load_sample(tmp_path, "vendor")
 
-    assert sample.run is not None
     assert (sample.run.model, sample.run.prompt_versions["generate"]) == ("claude-haiku-5-5", "v1")
     assert sample.run.recorded_on.isoformat() == "2026-11-19"
-
-
-def test_sample_without_a_run_file_has_no_run(tmp_path: Path) -> None:
-    write_sample(tmp_path)
-
-    assert load_sample(tmp_path, "vendor").run is None
 
 
 @pytest.mark.parametrize(
@@ -242,12 +229,6 @@ def test_empty_note_is_a_format_error(tmp_path: Path) -> None:
 
     with pytest.raises(SampleFormatError):
         load_sample(tmp_path, "vendor")
-
-
-def test_recorded_badge_loads(tmp_path: Path) -> None:
-    write_sample(tmp_path, scenario_yaml=yaml.safe_dump(meta_data(badge="recorded")))
-
-    assert load_sample(tmp_path, "vendor").badge is ReportSource.RECORDED
 
 
 # Recordings that no longer match the code

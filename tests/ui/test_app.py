@@ -16,7 +16,10 @@ from troubleshooter.i18n import t
 from troubleshooter.ui import report_view
 
 APP = Path(__file__).parents[2] / "streamlit_app.py"
-PLACEHOLDER_BADGE = f":orange-badge[{t('badge.placeholder')}]"
+RECORDED_BADGE = f":green-badge[{t('badge.recorded')}]"
+# The sample most tests open. Its expected values below come from its final.json.
+SAMPLE = "permits"
+SAMPLE_TITLE = "Permits portal growing past its budget"
 # The first run that draws a table imports pandas and pyarrow, which can pass
 # AppTest's 3-second default on a cold or slow CI machine. Later runs take under 1 s.
 RUN_TIMEOUT_SECONDS = 15
@@ -40,7 +43,7 @@ def warnings_besides_refresh(app: AppTest) -> list[str]:
 
 
 def shows_report(app: AppTest) -> bool:
-    return PLACEHOLDER_BADGE in markdown_text(app)
+    return RECORDED_BADGE in markdown_text(app)
 
 
 def test_app_runs_without_errors() -> None:
@@ -62,7 +65,6 @@ def test_selector_lists_samples_by_title_and_no_report_yet() -> None:
         "Card launch stuck on processor delays",
         "Claims triage model losing its builders",
         "Permits portal growing past its budget",
-        "Placeholder: CRM migration running late",
         "Nurse rostering app on steady course",
     ]
     assert not shows_report(app)
@@ -71,14 +73,15 @@ def test_selector_lists_samples_by_title_and_no_report_yet() -> None:
 def test_analyze_shows_the_report_and_a_shareable_link() -> None:
     app = run_app()
 
-    app.selectbox[0].select("Placeholder: CRM migration running late")
+    app.selectbox[0].select(SAMPLE_TITLE)
     app.button[0].click().run()
 
     assert not app.exception
     assert shows_report(app)
-    assert app.header[0].value == "Placeholder: CRM migration running late"
-    assert any(r"- Data quality blocks the migration\." in line for line in markdown_text(app))
-    assert app.query_params["sample"] == "placeholder"
+    assert app.header[0].value == SAMPLE_TITLE
+    first_point = load_sample(config.SAMPLES_DIR, SAMPLE).scenario.key_points[0]
+    assert any(f"- {escape_markdown(first_point)}" in line for line in markdown_text(app))
+    assert app.query_params["sample"] == SAMPLE
 
 
 def badge(label: str) -> str:
@@ -87,29 +90,35 @@ def badge(label: str) -> str:
 
 
 def test_health_dashboard_shows_labels_not_numbers() -> None:
-    text = markdown_text(run_app(sample="placeholder"))
+    text = markdown_text(run_app(sample=SAMPLE))
 
-    # Final placeholder scores: schedule 30, scope 65, quality 40, risk control 50,
-    # stakeholder confidence 35, so the overall average of 44 is Problematic.
-    assert f"{t('health.overall')} {badge('problematic')}" in text
+    # Final scores: schedule 20, scope 30, quality 50, risk control 25,
+    # stakeholder confidence 30, so the overall average of 31 is At Risk.
+    assert f"{t('health.overall')} {badge('at_risk')}" in text
     expected = {
         "schedule": "at_risk",
-        "scope": "problematic",
+        "scope": "at_risk",
         "quality": "problematic",
-        "risk_control": "problematic",
+        "risk_control": "at_risk",
         "stakeholder_confidence": "at_risk",
     }
     for dimension, label in expected.items():
         assert f"**{t(f'dimension.{dimension}')}** {badge(label)}" in text
-    for score in ("30", "65", "40", "50", "35", "44"):
-        assert not any(score in line for line in text)
+    # The rationales quote dates and figures, so look for scores in the label lines only.
+    starts = (t("health.overall"), *(f"**{t(f'dimension.{d}')}**" for d in expected))
+    label_lines = [line for line in text if line.startswith(starts)]
+    assert len(label_lines) == len(starts)
+    for score in ("20", "30", "50", "25", "31"):
+        assert not any(score in line for line in label_lines)
 
 
 MARKER_BADGE = f":gray-badge[{t('edit.marker')}]"
+# Under the hood lists the five dimension scores, then the overall score.
+HOOD_SCORES = [20, 30, 50, 25, 30, 31]
 
 
 def test_final_view_has_adjust_controls_for_each_dimension() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert [expander.label for expander in app.expander].count(t("edit.adjust")) == 5
 
@@ -128,21 +137,21 @@ def override_health(app: AppTest, dimension: str, label: str, note: str = "") ->
 
 
 def test_health_label_override_shows_the_marker_and_recalculates() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
-    override_health(app, "scope", "at_risk")
+    override_health(app, "schedule", "good")
 
     text = markdown_text(app)
     assert not app.exception
-    # Scope's 65 becomes At Risk's 15, so the average of 34 is At Risk.
-    assert f"{t('health.overall')} {badge('at_risk')}" in text
-    assert f"**{t('dimension.scope')}** {badge('at_risk')} {MARKER_BADGE}" in text
-    assert f"**{t('dimension.schedule')}** {badge('at_risk')}" in text
+    # Schedule's 20 becomes Good's 85, so the average of 44 is Problematic.
+    assert f"{t('health.overall')} {badge('problematic')}" in text
+    assert f"**{t('dimension.schedule')}** {badge('good')} {MARKER_BADGE}" in text
+    assert f"**{t('dimension.scope')}** {badge('at_risk')}" in text
 
 
 def test_health_note_appears_beside_the_ai_rationale() -> None:
-    app = run_app(sample="placeholder")
-    final = load_sample(config.SAMPLES_DIR, "placeholder").final
+    app = run_app(sample=SAMPLE)
+    final = load_sample(config.SAMPLES_DIR, SAMPLE).final
     assert final is not None
     rationale = final.health.quality.rationale
 
@@ -158,14 +167,14 @@ def test_health_note_appears_beside_the_ai_rationale() -> None:
 
 
 def test_choosing_the_ai_label_without_a_note_removes_the_marker() -> None:
-    app = run_app(sample="placeholder")
-    override_health(app, "scope", "at_risk", "Too optimistic.")
+    app = run_app(sample=SAMPLE)
+    override_health(app, "quality", "at_risk", "Too optimistic.")
 
-    override_health(app, "scope", "problematic", "")
+    override_health(app, "quality", "problematic", "")
 
     text = markdown_text(app)
-    assert f"**{t('dimension.scope')}** {badge('problematic')}" in text
-    assert f"{t('health.overall')} {badge('problematic')}" in text
+    assert f"**{t('dimension.quality')}** {badge('problematic')}" in text
+    assert f"{t('health.overall')} {badge('at_risk')}" in text
     assert not any(MARKER_BADGE in line for line in text)
 
 
@@ -176,20 +185,21 @@ def test_compare_view_has_no_health_controls() -> None:
 
 
 def test_risk_register_lists_final_risks_with_their_scores_and_levels() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     risks = app.dataframe[0].value
 
-    assert list(risks["id"]) == ["R1", "R2", "R3", "R4"]
-    assert list(risks["score"]) == [20, 16, 9, 16]
+    assert list(risks["id"]) == ["R1", "R2", "R3", "R4", "R5"]
+    assert list(risks["score"]) == [25, 20, 16, 12, 12]
     # The editor holds codes; its dropdown shows them translated.
-    assert list(risks["escalation"]) == ["steering", "sponsor", "pm", "sponsor"]
+    assert list(risks["escalation"]) == ["steering", "steering", "sponsor", "sponsor", "sponsor"]
     assert list(risks["suggested"]) == [
         t("escalation.steering"),
+        t("escalation.steering"),
         t("escalation.sponsor"),
-        t("escalation.pm"),
+        t("escalation.sponsor"),
         t("escalation.sponsor"),
     ]
-    assert list(risks["edited"]) == ["", "", "", ""]
+    assert list(risks["edited"]) == ["", "", "", "", ""]
 
 
 EDITORS = ("risks", "raci")
@@ -213,7 +223,7 @@ def edit_risks(app: AppTest, delta: dict[str, Any]) -> AppTest:
 
 
 def test_final_view_has_editable_risk_and_raci_tables() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert [editor.editing_mode for editor in app.data_editor] == ["dynamic", "dynamic"]
     assert [app.button(key=f"{table}_apply").label for table in EDITORS] == [
@@ -223,20 +233,20 @@ def test_final_view_has_editable_risk_and_raci_tables() -> None:
 
 
 def test_applied_risk_edit_updates_the_score_and_shows_the_marker() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     edit_risks(app, {"edited_rows": {2: {"impact": 5}}})
 
     risks = app.dataframe[0].value
     assert not app.exception and not app.error
-    assert list(risks["score"]) == [20, 16, 15, 16]
-    assert list(risks["edited"]) == ["", "", t("edit.marker"), ""]
+    assert list(risks["score"]) == [25, 20, 20, 12, 12]
+    assert list(risks["edited"]) == ["", "", t("edit.marker"), "", ""]
     # Under the hood reads the same edited report, so nothing else changed there.
-    assert list(app.dataframe[6].value[t("hood.score")]) == [30, 65, 40, 50, 35, 44]
+    assert list(app.dataframe[6].value[t("hood.score")]) == HOOD_SCORES
 
 
 def test_added_risk_gets_an_id_and_the_suggested_level() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     new = {
         "description": "Key engineer leaves.",
         "likelihood": 2,
@@ -249,21 +259,21 @@ def test_added_risk_gets_an_id_and_the_suggested_level() -> None:
 
     risks = app.dataframe[0].value
     assert not app.error
-    assert list(risks["id"])[-1] == "R5"
+    assert list(risks["id"])[-1] == "R6"
     assert list(risks["escalation"])[-1] == "pm"
     assert list(risks["edited"])[-1] == t("edit.marker")
 
 
 def test_deleted_risk_is_gone() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     edit_risks(app, {"deleted_rows": [0]})
 
-    assert list(app.dataframe[0].value["id"]) == ["R2", "R3", "R4"]
+    assert list(app.dataframe[0].value["id"]) == ["R2", "R3", "R4", "R5"]
 
 
 def test_invalid_risk_edit_shows_an_error_and_changes_nothing() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     edit_risks(app, {"edited_rows": {1: {"likelihood": 9}}})
 
@@ -272,25 +282,25 @@ def test_invalid_risk_edit_shows_an_error_and_changes_nothing() -> None:
     # The table is drawn from the unchanged report, with the visitor's edit kept on top
     # under the same key so they can fix it.
     risks = app.dataframe[0].value
-    assert list(risks["likelihood"]) == [4, 4, 3, 4]
-    assert list(risks["edited"]) == ["", "", "", ""]
+    assert list(risks["likelihood"]) == [5, 5, 4, 4, 4]
+    assert list(risks["edited"]) == ["", "", "", "", ""]
     key = app.data_editor[0].key
     assert key is not None
     assert app.session_state[key]["edited_rows"]
 
 
 def test_compare_view_shows_the_edited_final_read_only() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     edit_risks(app, {"deleted_rows": [3]})
 
     app.segmented_control[0].set_value("compare").run()
 
     assert not app.data_editor
-    assert [len(app.dataframe[0].value), len(app.dataframe[6].value)] == [3, 3]
+    assert [len(app.dataframe[0].value), len(app.dataframe[6].value)] == [5, 4]
 
 
 def test_recovery_plan_shows_three_sprints_in_order() -> None:
-    text = markdown_text(run_app(sample="placeholder"))
+    text = markdown_text(run_app(sample=SAMPLE))
     headings = [f"**{t(f'plan.{name}')}**" for name in ("stabilize", "recover", "sustain")]
 
     positions = [text.index(heading) for heading in headings]
@@ -298,14 +308,14 @@ def test_recovery_plan_shows_three_sprints_in_order() -> None:
 
 
 def test_shared_link_opens_the_report_without_a_click() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert not app.exception
     assert shows_report(app)
     assert not warnings_besides_refresh(app)
 
 
-@pytest.mark.parametrize("sample", ["nope", "../placeholder", ""])
+@pytest.mark.parametrize("sample", ["nope", f"../{SAMPLE}", ""])
 def test_unknown_shared_link_falls_back_to_the_selector(sample: str) -> None:
     app = run_app(sample=sample)
 
@@ -317,9 +327,9 @@ def test_unknown_shared_link_falls_back_to_the_selector(sample: str) -> None:
 
 @pytest.fixture
 def sample_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A copy of the placeholder that the app loads instead, so a test can break it."""
-    folder = tmp_path / "placeholder"
-    shutil.copytree(config.SAMPLES_DIR / "placeholder", folder)
+    """A copy of the sample that the app loads instead, so a test can break it."""
+    folder = tmp_path / SAMPLE
+    shutil.copytree(config.SAMPLES_DIR / SAMPLE, folder)
     monkeypatch.setattr(config, "SAMPLES_DIR", tmp_path)
     return folder
 
@@ -327,7 +337,7 @@ def sample_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_broken_sample_shows_a_friendly_error(sample_copy: Path) -> None:
     (sample_copy / "draft.json").write_text("{not json", encoding="utf-8")
 
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert not app.exception
     assert app.error[0].value == t("errors.no_samples")
@@ -341,7 +351,7 @@ def test_key_points_show_where_the_report_covers_them(sample_copy: Path) -> None
     meta["covered_by"] = where
     meta_path.write_text(yaml.safe_dump(meta), encoding="utf-8")
 
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     expected = "\n".join(
         f"- {escape_markdown(point)} *({t('report.covered_by', where=escape_markdown(w))})*"
@@ -357,7 +367,7 @@ def test_healthy_sample_shows_the_short_result(sample_copy: Path) -> None:
     (sample_copy / "draft.json").unlink()
     (sample_copy / "final.json").unlink()
 
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert not app.exception
     assert t("input_classification.healthy") in [element.value for element in app.subheader]
@@ -373,8 +383,8 @@ def test_healthy_sample_shows_the_short_result(sample_copy: Path) -> None:
 
 
 def test_stakeholder_updates_have_one_copyable_tab_each() -> None:
-    app = run_app(sample="placeholder")
-    report = load_sample(config.SAMPLES_DIR, "placeholder").final
+    app = run_app(sample=SAMPLE)
+    report = load_sample(config.SAMPLES_DIR, SAMPLE).final
     assert report is not None
     final = report.stakeholder_updates
 
@@ -391,33 +401,45 @@ def test_stakeholder_updates_have_one_copyable_tab_each() -> None:
 
 
 def test_decision_memo_shows_options_and_recommendation() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     options = app.dataframe[4].value
 
+    memo = load_sample(config.SAMPLES_DIR, SAMPLE).final
+    assert memo is not None
+
     assert list(options[t("memo.option")]) == [
-        "Keep the April date",
-        "Extend the licence by two months",
+        option.title for option in memo.decision_memo.options
     ]
-    assert r"Extend the licence by two months and cut over in June\." in markdown_text(app)
+    assert len(memo.decision_memo.options) == 3
+    assert escape_markdown(memo.decision_memo.recommendation) in markdown_text(app)
 
 
-# Placeholder roles, in the order they first appear: IT manager, Database administrator,
-# Project manager, Data lead, Data analyst, Support manager, Sponsor.
-DATA_ANALYST = "role_4"
-PROJECT_MANAGER = "role_2"
+# Roles, in the order they first appear: Project manager, Delivery lead, Client product
+# owner, Account manager, Client director, Steering committee.
+PROJECT_MANAGER = "role_0"
+ACCOUNT_MANAGER = "role_3"
+RACI_ACTIVITIES = [
+    "Enforce scope freeze and change control",
+    "Re-baseline and price the 19 added stories",
+    "Confirm date for the treasury test environment",
+    "Agree 1 March scope list and defer payment and mobile upload",
+    "Reduce developer overtime and rebalance work",
+    "Send factual status to the client director",
+    "Prepare decision pack for the 3 December steering committee",
+    "Track velocity and remaining points at sprint reviews",
+]
+# The row that test edits break by giving the account manager a second A.
+REBASELINE = RACI_ACTIVITIES[1]
+NO_CHECKS = [""] * len(RACI_ACTIVITIES)
 
 
 def test_raci_grid_shows_codes_by_role_with_no_warning() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     raci = app.dataframe[5].value
 
-    assert list(raci["activity"]) == [
-        "Schema handover",
-        "Data cleaning",
-        "Cutover decision",
-    ]
-    assert codes(raci[DATA_ANALYST]) == [None, "R", None]
-    assert list(raci["check"]) == ["", "", ""]
+    assert list(raci["activity"]) == RACI_ACTIVITIES
+    assert codes(raci[ACCOUNT_MANAGER]) == ["I", "R", None, None, None, "A", "R", None]
+    assert list(raci["check"]) == NO_CHECKS
     assert not warnings_besides_refresh(app)
 
 
@@ -431,25 +453,27 @@ def edit_raci(app: AppTest, delta: dict[str, Any]) -> AppTest:
 
 
 def test_changed_raci_code_marks_the_row() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
-    edit_raci(app, {"edited_rows": {0: {PROJECT_MANAGER: "C"}}})
+    edit_raci(app, {"edited_rows": {0: {ACCOUNT_MANAGER: "C"}}})
 
     raci = app.dataframe[5].value
     assert not app.exception and not app.error
-    assert codes(raci[PROJECT_MANAGER]) == ["C", None, "R"]
-    assert list(raci["edited"]) == [t("edit.marker"), "", ""]
+    assert codes(raci[ACCOUNT_MANAGER]) == ["C", "R", None, None, None, "A", "R", None]
+    assert list(raci["edited"]) == [t("edit.marker"), *NO_CHECKS[1:]]
 
 
 def test_second_accountable_warns_but_still_exports() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
-    edit_raci(app, {"edited_rows": {1: {DATA_ANALYST: "A"}}})
+    edit_raci(app, {"edited_rows": {1: {ACCOUNT_MANAGER: "A"}}})
 
     raci = app.dataframe[5].value
     assert not app.error
-    assert list(raci["check"]) == ["", t("raci.needs_one_a"), ""]
-    assert warnings_besides_refresh(app) == [t("raci.warning", activities="Data cleaning")]
+    assert list(raci["check"]) == ["", t("raci.needs_one_a"), *NO_CHECKS[2:]]
+    assert warnings_besides_refresh(app) == [
+        t("raci.warning", activities=escape_markdown(REBASELINE))
+    ]
     assert len(app.download_button) == 2
 
 
@@ -458,33 +482,33 @@ def test_fixing_a_broken_raci_row_clears_the_warning(sample_copy: Path) -> None:
     final = json.loads(final_path.read_text(encoding="utf-8"))
     final["raci"][1]["assignments"][1]["code"] = "A"
     final_path.write_text(json.dumps(final), encoding="utf-8")
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
-    edit_raci(app, {"edited_rows": {1: {DATA_ANALYST: "R"}}})
+    edit_raci(app, {"edited_rows": {1: {ACCOUNT_MANAGER: "R"}}})
 
     assert not warnings_besides_refresh(app)
-    assert list(app.dataframe[5].value["edited"]) == ["", t("edit.marker"), ""]
+    assert list(app.dataframe[5].value["edited"]) == ["", t("edit.marker"), *NO_CHECKS[2:]]
 
 
 def test_added_and_deleted_raci_rows() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     new = {"activity": "Go-live comms", PROJECT_MANAGER: "A"}
 
     edit_raci(app, {"added_rows": [new], "deleted_rows": [0]})
 
     raci = app.dataframe[5].value
-    assert list(raci["activity"]) == ["Data cleaning", "Cutover decision", "Go-live comms"]
-    assert list(raci["edited"]) == ["", "", t("edit.marker")]
+    assert list(raci["activity"]) == [*RACI_ACTIVITIES[1:], "Go-live comms"]
+    assert list(raci["edited"]) == [*NO_CHECKS[1:], t("edit.marker")]
 
 
 def test_raci_row_without_an_activity_is_rejected() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     edit_raci(app, {"added_rows": [{PROJECT_MANAGER: "A"}]})
 
     assert not app.exception
-    assert app.error[0].value == t("edit.rejected", row=4, column=t("raci.activity"))
-    assert len(app.dataframe[5].value) == 3
+    assert app.error[0].value == t("edit.rejected", row=9, column=t("raci.activity"))
+    assert len(app.dataframe[5].value) == len(RACI_ACTIVITIES)
 
 
 def test_raci_row_with_two_accountables_is_flagged(sample_copy: Path) -> None:
@@ -493,22 +517,24 @@ def test_raci_row_with_two_accountables_is_flagged(sample_copy: Path) -> None:
     final["raci"][1]["assignments"][1]["code"] = "A"
     final_path.write_text(json.dumps(final), encoding="utf-8")
 
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     raci = app.dataframe[5].value
 
     assert not app.exception
-    assert list(raci["check"]) == ["", t("raci.needs_one_a"), ""]
-    assert warnings_besides_refresh(app) == [t("raci.warning", activities="Data cleaning")]
+    assert list(raci["check"]) == ["", t("raci.needs_one_a"), *NO_CHECKS[2:]]
+    assert warnings_besides_refresh(app) == [
+        t("raci.warning", activities=escape_markdown(REBASELINE))
+    ]
 
 
 def test_under_the_hood_shows_scores_signals_and_diagnosis() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     scores = app.dataframe[6].value
     signals = app.dataframe[7].value
 
     assert app.expander[-1].label == t("hood.title")
-    assert list(scores[t("hood.score")]) == [30, 65, 40, 50, 35, 44]
-    assert list(signals[t("hood.signal_id")]) == ["S1", "S2", "S3", "S4", "S5"]
+    assert list(scores[t("hood.score")]) == HOOD_SCORES
+    assert list(signals[t("hood.signal_id")]) == [f"S{n}" for n in range(1, 9)]
     assert app.json[0].value
 
 
@@ -527,7 +553,7 @@ def test_under_the_hood_shows_how_a_recorded_sample_was_made(sample_copy: Path) 
     }
     (sample_copy / "run.json").write_text(json.dumps(run), encoding="utf-8")
 
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert hood_text(app)[1:4] == [
         f"**{t('hood.model')}:** claude\\-sonnet\\-5\\-5",
@@ -563,7 +589,7 @@ def test_sample_from_the_default_model_says_it_is_the_lowest_cost_one(
     default = config.MODELS["anthropic"].default
     write_run(sample_copy, default)
 
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert t("badge.default_model_note", model=escape_markdown(default)) in captions(app)
 
@@ -572,37 +598,24 @@ def test_sample_from_the_default_model_says_it_is_the_lowest_cost_one(
 def test_sample_from_a_larger_model_has_no_model_note(sample_copy: Path, model: str) -> None:
     write_run(sample_copy, model)
 
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert not any("lowest-cost" in caption for caption in captions(app))
-
-
-def test_sample_not_recorded_has_no_model_note() -> None:
-    app = run_app(sample="placeholder")
-
-    assert not any("lowest-cost" in caption for caption in captions(app))
-
-
-def test_under_the_hood_shows_no_run_for_a_sample_not_recorded() -> None:
-    app = run_app(sample="placeholder")
-
-    labels = [t("hood.model"), t("hood.prompts"), t("hood.recorded")]
-    assert not [line for line in hood_text(app) if any(f"**{label}:**" in line for label in labels)]
 
 
 def compare_view() -> AppTest:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     app.segmented_control[0].set_value("compare").run()
     return app
 
 
 def test_default_view_shows_only_the_final_report() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert app.segmented_control[0].label == t("view.label")
     assert app.segmented_control[0].value == "final"
     assert t("compare.changes") not in [element.value for element in app.subheader]
-    assert len(app.dataframe[0].value) == 4
+    assert len(app.dataframe[0].value) == 5
 
 
 def test_compare_view_shows_the_note_then_draft_beside_final() -> None:
@@ -611,12 +624,15 @@ def test_compare_view_shows_the_note_then_draft_beside_final() -> None:
 
     assert not app.exception
     assert app.subheader[2].value == t("compare.changes")
-    assert any("**Added risk R4**" in line for line in markdown_text(app))
+    assert any(
+        "**Set an earlier target for signing the change request.**" in line
+        for line in markdown_text(app)
+    )
     assert [element.value for element in app.header][1:] == [
         t("compare.draft"),
         t("compare.final"),
     ]
-    assert [len(table) for table in risk_tables] == [3, 4]
+    assert [len(table) for table in risk_tables] == [5, 5]
 
 
 def test_draft_has_no_input_widgets() -> None:
@@ -634,7 +650,7 @@ def test_draft_has_no_input_widgets() -> None:
 
 
 def test_final_view_warns_that_refreshing_loses_edits() -> None:
-    final = run_app(sample="placeholder")
+    final = run_app(sample=SAMPLE)
     compare = compare_view()
 
     assert [w.value for w in final.warning] == [t("edit.refresh_warning")]
@@ -642,22 +658,22 @@ def test_final_view_warns_that_refreshing_loses_edits() -> None:
 
 
 def test_refresh_warning_comes_before_the_editors() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     values = [getattr(element, "value", None) for element in app.main]
 
     assert values.index(t("edit.refresh_warning")) < values.index(t("health.title"))
 
 
 def test_analyzing_again_restores_the_original_final_version() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     edit_risks(app, {"deleted_rows": [0]})
-    assert len(app.dataframe[0].value) == 3
+    assert len(app.dataframe[0].value) == 4
 
     app.button[0].click().run()
 
     risks = app.dataframe[0].value
-    assert list(risks["id"]) == ["R1", "R2", "R3", "R4"]
-    assert list(risks["edited"]) == ["", "", "", ""]
+    assert list(risks["id"]) == ["R1", "R2", "R3", "R4", "R5"]
+    assert list(risks["edited"]) == ["", "", "", "", ""]
 
 
 def test_switching_back_shows_the_final_report_again() -> None:
@@ -666,7 +682,7 @@ def test_switching_back_shows_the_final_report_again() -> None:
     app.segmented_control[0].set_value("final").run()
 
     assert t("compare.draft") not in [element.value for element in app.header]
-    assert len(app.dataframe[0].value) == 4
+    assert len(app.dataframe[0].value) == 5
 
 
 def sidebar_text(app: AppTest) -> list[str]:
@@ -687,7 +703,7 @@ def test_sidebar_shows_the_builder_and_their_links() -> None:
 
 def test_results_screen_links_to_how_this_was_built_after_the_report() -> None:
     before = run_app()
-    after = run_app(sample="placeholder")
+    after = run_app(sample=SAMPLE)
 
     main_links = [link.label for link in after.main.page_link]
     assert main_links == [t("how.link")]
@@ -756,21 +772,21 @@ def exported(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def test_edit_reaches_the_download_with_its_marker(exported: list[str]) -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     assert r"*(Human\-adjusted)*" not in exported[-1]
 
     edit_risks(app, {"edited_rows": {2: {"impact": 5}}})
 
     risk_line = next(line for line in exported[-1].splitlines() if line.startswith("| R3"))
     assert risk_line.startswith(r"| R3 *(Human\-adjusted)* |")
-    assert "| 3 | 5 | 15 |" in risk_line
+    assert "| 4 | 5 | 20 |" in risk_line
 
 
 @pytest.mark.parametrize(("table", "frame"), [("risks", 0), ("raci", 5)])
 def test_empty_added_row_is_dropped_and_never_reaches_the_download(
     exported: list[str], table: str, frame: int
 ) -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
     rows_before = len(app.dataframe[frame].value)
     export_before = exported[-1]
 
@@ -782,7 +798,7 @@ def test_empty_added_row_is_dropped_and_never_reaches_the_download(
 
 
 def test_report_offers_markdown_and_html_downloads() -> None:
-    app = run_app(sample="placeholder")
+    app = run_app(sample=SAMPLE)
 
     assert [button.label for button in app.download_button] == [
         t("export.download_markdown"),
