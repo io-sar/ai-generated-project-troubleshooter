@@ -25,3 +25,9 @@ scenario:
     - "There is no one to maintain the model between January and late February"
     - "The documentation is needed both for the 20 January sign-off and for continuity"
     - "The full rollout in March depends on both of the above, so check whether it is still realistic"
+covered_by:
+  - "Stabilize actions 1, 4 and 5; Risks R1, R3 and R5"
+  - "Stabilize action 3; Sustain action 2; Risk R4"
+  - "Stabilize action 2; Sustain actions 1 and 2; decision memo"
+  - "Stabilize action 1; Recover actions 1 and 3; Risk R2"
+  - "Decision memo; Risk R6; executive update"

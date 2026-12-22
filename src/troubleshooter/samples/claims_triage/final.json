@@ -28,7 +28,7 @@
       "likelihood": 5,
       "impact": 5,
       "owner": "Engineering manager",
-      "mitigation": "Before 18 December, record the retraining steps by running a supervised dry run with the lead engineer, and move the scripts and README into controlled company storage. Name a backup operator from the existing team and confirm they can run the next retrain without outside help.",
+      "mitigation": "Before 18 December, record the retraining steps by running a supervised dry run with the lead engineer, and move the scripts and README into controlled company storage. Name a backup operator from the existing team who can run a retrain from the documentation if one is needed.",
       "escalation": "steering",
       "signal_ids": [
         "S1",
@@ -69,7 +69,7 @@
       "likelihood": 3,
       "impact": 4,
       "owner": "Model owner",
-      "mitigation": "Compare claim form fields before and after the change, and find which inputs now shift the model. Add a weekly accuracy check with a clear trigger, such as a drop below 86%, that pauses claim routing to the model and sends claims to standard handling.",
+      "mitigation": "Compare claim form fields before and after the change, and find which inputs now shift the model. Set up an automatic weekly check of accuracy, the claim form data and the share of claims sent to each route. If accuracy falls below 86%, it sends all claims to standard handling.",
       "escalation": "sponsor",
       "signal_ids": [
         "S4"
@@ -90,11 +90,11 @@
     },
     {
       "id": "R6",
-      "description": "The scale-up from 15% to all claims by end of March 2027 is delayed because the cost and timing are not yet planned.",
+      "description": "Scaling to all claims by end of March would put the biggest change in the replacement engineer’s first weeks, while the approval may slip and accuracy is drifting.",
       "likelihood": 3,
       "impact": 3,
       "owner": "Project manager",
-      "mitigation": "Once sign-off is set, build a scale-up plan with cost, staffing and a stage gate for each volume step. Re-test the March 2027 date against that plan and report any change to the sponsor.",
+      "mitigation": "Once sign-off is set, build a scale-up plan with cost, staffing and a stage gate for each volume step. Re-test the end of May 2027 date against that plan and report any change to the sponsor.",
       "escalation": "pm",
       "signal_ids": [
         "S7"
@@ -105,6 +105,21 @@
     "stabilize": {
       "goal": "Stop the loss of retraining knowledge and access before the leavers depart, and stop the accuracy drop from getting worse.",
       "actions": [
+        {
+          "description": "Make updating the documentation the two leavers’ top priority, starting now: the lead engineer writes up the retraining by 18 December, and the contractor writes up the feature pipeline by 31 December.",
+          "owner": "Engineering manager",
+          "success_signal": "Each part is complete by the leaver’s last day and has been checked by someone who will stay."
+        },
+        {
+          "description": "Secure interim consultant or contract cover, through a procurement exception if needed, to review the documentation and the retraining process.",
+          "owner": "Procurement lead",
+          "success_signal": "A signed interim cover agreement is in place, with the consultant starting by 14 December so they work alongside the lead engineer in her last week and the contractor until 31 December."
+        },
+        {
+          "description": "Before 18 December, the lead engineer sets up an automatic weekly check of three things: accuracy, the claim form data going into the model, and the share of claims sent to each route. If accuracy falls below 86%, it sends all claims to standard handling. Any of the three looking unusual alerts the claims operations lead and the model owner.",
+          "owner": "Claims operations lead",
+          "success_signal": "The automatic check has run once before 18 December, and the alerts and the switch to standard handling have been tested."
+        },
         {
           "description": "Move the retraining scripts, data pipeline code and README out of the personal cloud workspace into company-controlled storage, with the access list recorded.",
           "owner": "Engineering manager",
@@ -136,11 +151,6 @@
           "success_signal": "A complete documentation pack has passed an internal review against the committee checklist."
         },
         {
-          "description": "Secure interim consultant or contract cover, through a procurement exception if needed, to review the documentation and the retraining process.",
-          "owner": "Procurement lead",
-          "success_signal": "A signed interim cover agreement is in place with a start date before the sign-off."
-        },
-        {
           "description": "Hold the documented handover of the feature pipeline and retraining process with the data platform team, and record gaps.",
           "owner": "Data platform lead",
           "success_signal": "The data platform team has run the pipeline end to end, and any open gaps are logged with owners."
@@ -161,34 +171,29 @@
           "success_signal": "A replacement offer is accepted with a confirmed start date, and a handover plan is agreed."
         },
         {
-          "description": "Run the monthly retrain with the backup operator and report the accuracy result to the sponsor.",
+          "description": "During January and February, keep the current model running and retrain only if the weekly check shows accuracy falling. Any retrain is checked by the consultant before the new version goes live.",
           "owner": "Model owner",
-          "success_signal": "The retrain completes with a documented result, and accuracy is reported against the 85% target."
+          "success_signal": "Each retrain in the gap has a checked, documented result, or the current model stayed in place."
         },
         {
           "description": "Draft the scale-up plan from 15% to all claims with cost, staffing and stage gates.",
           "owner": "Project manager",
           "success_signal": "A scale-up plan with stage gates and a cost estimate is presented to the sponsor for approval."
-        },
-        {
-          "description": "Set up a standing weekly accuracy check and a rule for pausing model routing if accuracy falls below the agreed trigger.",
-          "owner": "Claims operations lead",
-          "success_signal": "The weekly check runs for four consecutive weeks, and the pause rule has been tested once."
         }
       ]
     }
   },
   "stakeholder_updates": {
-    "executive": "The triage pilot is performing above its accuracy target, but the team faces a key-person risk: the two people who run monthly retraining leave by 31 December. The 20 January validation sign-off is at risk because the documentation is incomplete. Decisions needed: approve interim contract cover before 31 December, and confirm by early January whether the 20 January date holds or moves. The March 2027 scale-up date is not yet supported by a plan.",
-    "delivery_team": "The retraining scripts and pipeline are moving to company-controlled storage, and each person will be asked to take part in a recorded handover before 31 December. You will need to run the next retrain with support from the interim cover. Your priorities are the handover sessions, the documentation gap list and the weekly accuracy check. This is about closing a knowledge gap in the project, not about any individual's performance.",
-    "customer": "The claims triage pilot is working: accuracy is above target and handling time is down. We have identified a risk to the pace of rollout. Two members of the team are leaving, and we are making sure the model can be maintained and documented before it is expanded. We will confirm the timing of the next stage once the internal review has been completed."
+    "executive": "The triage pilot is performing above its accuracy target, but the team faces a key-person risk: the two people who run monthly retraining leave by 31 December. The 20 January validation sign-off is at risk because the documentation is incomplete. Decisions needed: approve interim contract cover before 31 December, and confirm by early January whether the 20 January date holds or moves. Full rollout by end of March is not realistic, and we propose end of May 2027, in steps.",
+    "delivery_team": "The retraining scripts and pipeline are moving to company-controlled storage, and each person will be asked to take part in a recorded handover before 31 December. Before the replacement joins, a retrain happens only if the weekly check shows a need, with the interim cover checking it. Your priorities are the handover sessions, the documentation gap list and the weekly accuracy check. This is about closing a knowledge gap in the project, not about any individual's performance.",
+    "customer": "Nothing changes in how you make a claim. In the coming weeks some claims may take a little longer to process while we carry out planned work on our systems. If yours is affected, your claims handler will keep you updated."
   },
   "decision_memo": {
     "context": "The lead ML engineer leaves on 18 December and the contractor on 31 December, with no replacement before late February. The risk committee needs full documentation before its 20 January sign-off. The decision on how to protect the sign-off date and the retraining process is needed now, because the handover window closes at the end of December.",
     "options": [
       {
         "title": "Hold the 20 January sign-off with interim consultant cover",
-        "trade_offs": "Keeps the timeline and the March 2027 ambition if it works, but requires a procurement exception and a consultant to learn the scripts and write documentation in a few weeks. The risk is that the documentation is not ready and the sign-off fails."
+        "trade_offs": "Keeps the 20 January sign-off in view if it works, but requires a procurement exception and a consultant to learn the scripts and write documentation in a few weeks. The risk is that the documentation is not ready and the sign-off fails."
       },
       {
         "title": "Move the sign-off to a later date once the replacement is in post",
@@ -199,16 +204,37 @@
         "trade_offs": "Stops new risk while the team stabilises the process. It does not solve the retraining knowledge gap or the accuracy drop, and it leaves the pilot exposed to a model that is not documented or maintained."
       }
     ],
-    "recommendation": "Option 1, with a fallback. Secure interim cover now through a procurement exception, complete the handover before 31 December, and ask the committee to agree a fallback sign-off date in writing before 20 January. This keeps the pilot running at 15%, keeps the sign-off date in view, and avoids an unplanned stop. If the committee will not accept the documentation by 20 January, move to option 2 with the new date agreed.",
+    "recommendation": "Option 1, with a fallback. Secure interim cover now through a procurement exception, complete the handover before 31 December, and ask the committee to agree a fallback sign-off date in writing before 20 January. Whatever happens with the consultant, the two leavers update the documentation first, as their top priority until they leave. The consultant, if one can start in time, helps check and fill it in. This keeps the pilot running at 15%, keeps the sign-off date in view, and avoids an unplanned stop. Full rollout by end of March is not realistic. We recommend keeping the model at 15% of claims until the replacement has run one retrain on their own, then scaling in steps, first to half of claims and then to all, with a check at each step. That points to all claims around the end of May 2027. If the committee will not accept the documentation by 20 January, move to option 2 with the new date agreed.",
     "success_metrics": [
       "A recorded handover covering the retraining process and pipeline is signed off before 31 December.",
-      "The next monthly retrain is completed by someone outside the two leavers, with documented results.",
+      "The automatic weekly check runs every week from 18 December until the replacement joins.",
       "The risk committee confirms the sign-off date in writing by early January.",
       "Triage accuracy stays at or above 85% for the pilot, with the cause of the drop from 89% to 87% documented.",
       "A replacement ML engineer has an accepted offer and a confirmed start date before the end of January."
     ]
   },
   "raci": [
+    {
+      "activity": "Leavers update the retraining and pipeline documentation",
+      "assignments": [
+        {
+          "role": "Engineering manager",
+          "code": "A"
+        },
+        {
+          "role": "Lead ML engineer",
+          "code": "R"
+        },
+        {
+          "role": "Contract data engineer",
+          "code": "R"
+        },
+        {
+          "role": "Model owner",
+          "code": "C"
+        }
+      ]
+    },
     {
       "activity": "Move retraining scripts and README to company-controlled storage",
       "assignments": [
@@ -337,7 +363,7 @@
       ]
     },
     {
-      "activity": "Run monthly retraining with backup operator",
+      "activity": "Retrain during the gap only if needed, checked by the consultant",
       "assignments": [
         {
           "role": "Model owner",
@@ -348,7 +374,7 @@
           "code": "R"
         },
         {
-          "role": "Data platform lead",
+          "role": "Interim consultant",
           "code": "C"
         }
       ]
@@ -388,15 +414,19 @@
       ]
     },
     {
-      "activity": "Set up weekly accuracy check and pause rule",
+      "activity": "Set up the automatic weekly check and switch to standard handling",
       "assignments": [
         {
           "role": "Claims operations lead",
           "code": "A"
         },
         {
-          "role": "Model owner",
+          "role": "Lead ML engineer",
           "code": "R"
+        },
+        {
+          "role": "Model owner",
+          "code": "C"
         },
         {
           "role": "Project manager",
