@@ -2,7 +2,7 @@
 
 A public web app that assesses a troubled project and produces a recovery pack: health ratings, risks, a recovery plan, stakeholder updates, a decision memo and a RACI matrix. It is built with AI coding tools, and the delivery judgment behind it is the author's. The full requirements are in [SPEC.md](SPEC.md).
 
-**Current status:** M4 done: the two-stage AI pipeline runs from a local script. A real Claude run produced a valid diagnosis and report, the adapter is tested against recorded real responses, and keys and scenario text stay out of logs and errors. Claude is the only provider in v1 (ADR 0006). Next up: M5.
+**Current status:** M5 done: five real samples replace the placeholder. Each was recorded once from Claude and reviewed by the author, who corrected the final version and wrote a "What I changed" note. Each report shows where it covers the scenario's key points, and the healthy sample gets a short result. A threat model for Live mode is in `docs/threat-model.md`. Next up: release v0.1.
 
 **Live tracking:** work, risks and decisions are on the [project board](https://github.com/users/io-sar/projects/5).
 
