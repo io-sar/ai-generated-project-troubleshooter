@@ -6,6 +6,7 @@ from streamlit.testing.v1 import AppTest
 from troubleshooter import config
 from troubleshooter.domain.codes import ProjectType
 from troubleshooter.i18n import t
+from troubleshooter.ui.live_form import key_notice
 from troubleshooter.ui.state import VISITOR_KEY_WIDGET
 
 APP = Path(__file__).parents[2] / "streamlit_app.py"
@@ -96,17 +97,27 @@ def test_key_field_is_masked_and_keeps_the_key_in_the_session_only() -> None:
     assert all(CANARY_KEY not in text for text in shown_text(app))
 
 
-def test_key_notice_links_to_the_code_and_suggests_a_low_limit_key() -> None:
+def test_key_notice_names_the_official_address_and_links_to_the_code() -> None:
     app = live_mode()
+    notice = app.info[0].value
 
-    assert t("live.key_notice", url=config.REPO_URL) in [caption.value for caption in app.caption]
+    assert notice == key_notice()
+    assert "**ai-troubleshooter-develop.streamlit.app**" in notice
+    assert f"]({config.REPO_URL})" in notice
+    assert "low spending limit" in notice
+    assert "delete it" in notice
 
 
-def test_scenario_notice_names_the_provider_the_text_goes_to() -> None:
+def test_each_notice_comes_just_before_the_field_it_is_about() -> None:
     app = live_mode()
+    # Iterating the page yields its elements in the order they are drawn.
+    order = [node.type for node in app.main if node.type in ("info", "text_input", "text_area")]
 
-    notice = t("live.scenario_notice", provider=t("provider.anthropic"))
-    assert [info.value for info in app.info] == [notice]
+    assert order == ["info", "text_input", "info", "text_area"]
+    assert [info.value for info in app.info] == [
+        key_notice(),
+        t("live.scenario_notice", provider=t("provider.anthropic")),
+    ]
 
 
 def test_scenario_box_has_the_hard_limit_and_accepts_text_at_the_limit() -> None:

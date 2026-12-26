@@ -69,8 +69,10 @@ live:
   project_type_label: Project type
   key_label: API key
   key_notice: >-
-    Your key stays in this browser session only. It is never stored or logged, and you can
-    [check the code]({url}). To be safe, use a temporary key with a low spending limit.
+    The only official copy of this app runs at **{app_address}**. If your address bar shows
+    anything else, don't enter your key. Your key stays in this browser session only and is
+    never stored or logged, and you can [check the code]({repo_url}). Use a temporary key
+    with a low spending limit, and delete it when you're done.
   scenario_label: Describe your project
   scenario_notice: >-
     Don't paste confidential information. Your text is sent to {provider} to write the

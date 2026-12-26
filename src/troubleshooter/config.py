@@ -61,6 +61,9 @@ PROMPTS_DIR = Path(__file__).with_name("prompts")
 # The prompt version each stage uses. A new version is a new file, so old runs stay traceable.
 PROMPT_VERSIONS = {"diagnose": "v1", "generate": "v1", "repair": "v1"}
 
+# The only address where the author runs the app. The key notice names it, so visitors can
+# check it against the address bar before entering a key (threat T1).
+OFFICIAL_APP_URL = "https://ai-troubleshooter-develop.streamlit.app/"
 REPO_URL = "https://github.com/io-sar/ai-generated-project-troubleshooter"
 # Links point at main so visitors read the released docs, not work in progress.
 DOCS_BRANCH = "main"

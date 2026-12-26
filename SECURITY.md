@@ -11,6 +11,10 @@ Please report privately, not in a public issue:
 
 Please don't include a real API key in the report. You can expect a first reply within about a week. Once a fix is out, the report can be published with credit to you, if you'd like that.
 
+## The official app
+
+The author runs the app only at [ai-troubleshooter-develop.streamlit.app](https://ai-troubleshooter-develop.streamlit.app/). The code is public, so anyone can deploy a copy. Never enter an API key in a copy you don't run yourself. If you find a look-alike copy that asks for keys, please report it as above.
+
 ## What is in scope
 
 - The deployed app and the code in this repo.

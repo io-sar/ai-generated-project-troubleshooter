@@ -1,7 +1,7 @@
 # AI Project Troubleshooter
 A public web app that assesses a troubled project and produces a recovery pack: a health dashboard, a risk register, a six-week recovery plan, stakeholder updates, a decision memo and a RACI matrix. It shows my project and delivery judgment, and how I work with AI tools.
 
-**[Try the app](https://ai-troubleshooter-develop.streamlit.app/)**: pick a sample and click Analyze. No sign-up or key is needed. If the app has been asleep, it takes a minute to wake up.
+**[Try the app](https://ai-troubleshooter-develop.streamlit.app/)**: pick a sample and click Analyze. No sign-up or key is needed. If the app has been asleep, it takes a minute to wake up. This is the only address where I run the app, so don't enter an API key anywhere else.
 
 ![A sample report: my notes on what I changed, above the AI draft and my final version side by side](docs/images/example-report.png)
 

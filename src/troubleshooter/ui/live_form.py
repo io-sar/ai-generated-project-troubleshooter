@@ -1,6 +1,7 @@
 """The Live mode form: provider, model, project type, the visitor's key and their scenario."""
 
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -28,6 +29,12 @@ class LiveRequest:
     scenario: str
 
 
+def key_notice() -> str:
+    """Return the notice shown above the key field, naming the official app address."""
+    address = urlsplit(config.OFFICIAL_APP_URL).netloc
+    return t("live.key_notice", app_address=address, repo_url=config.REPO_URL)
+
+
 def render_live_form() -> LiveRequest:
     """Draw the Live mode form with its trust notices and return the visitor's choices."""
     provider = st.selectbox(
@@ -49,9 +56,9 @@ def render_live_form() -> LiveRequest:
         index=0,
         format_func=lambda code: t(f"project_type.{code}"),
     )
+    # Notices sit above the field they're about, so the visitor reads them before typing.
+    st.info(key_notice())
     st.text_input(t("live.key_label"), type="password", key=state.VISITOR_KEY_WIDGET)
-    st.caption(t("live.key_notice", url=config.REPO_URL))
-    # Above the text box, so the visitor reads it before typing.
     st.info(t("live.scenario_notice", provider=t(f"provider.{provider}")))
     scenario = st.text_area(t("live.scenario_label"), max_chars=config.LIVE_MAX_CHARS)
     return LiveRequest(provider, model, project_type, scenario)
