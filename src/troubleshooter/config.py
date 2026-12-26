@@ -48,6 +48,10 @@ GENERATE_MAX_TOKENS = 16_000
 # A repair call lists at most this many validation errors, so its prompt stays small.
 REPAIR_MAX_ERRORS = 20
 
+# INFO shows each model call's metadata in the platform log. The SDKs stay at WARNING
+# (llm/logs.py), because at lower levels they log request bodies.
+LOG_LEVEL = "INFO"
+
 # Hard limit on a visitor's scenario in Live mode (SPEC story 3). It keeps the prompt, and
 # so the visitor's cost, small.
 LIVE_MAX_CHARS = 4_000

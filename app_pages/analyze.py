@@ -24,7 +24,8 @@ from troubleshooter.ui.report_view import (
     render_under_the_hood,
 )
 
-logger = logging.getLogger(__name__)
+# Streamlit runs pages as "__main__", so name the logger to place it under the project's.
+logger = logging.getLogger("troubleshooter.app")
 
 
 def available_samples() -> dict[str, Sample]:
