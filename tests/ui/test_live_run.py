@@ -1,0 +1,247 @@
+"""The Live run flow on the page, with a fake model client in place of the provider."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from troubleshooter.i18n import t
+from troubleshooter.llm import factory
+from troubleshooter.llm.base import LLMClient, Provider, Usage
+from troubleshooter.llm.errors import LLMError, LLMErrorKind
+
+APP = Path(__file__).parents[2] / "streamlit_app.py"
+FIXTURES = Path(__file__).parents[1] / "llm" / "fixtures" / "anthropic"
+# Same reason as in test_app.py: the first run can be slow on a cold CI machine.
+RUN_TIMEOUT_SECONDS = 15
+KEY = "sk-ant-canary-live-run-5c2d"
+SCENARIO = "Our permits portal is over budget and the vendor keeps adding scope."
+LIVE_BADGE = f":blue-badge[{t('badge.live')}]"
+# Tokens the fake reports for each answered call.
+CALL_INPUT_TOKENS, CALL_OUTPUT_TOKENS = 100, 200
+
+
+def recorded_answer(case: str) -> dict[str, Any]:
+    body = json.loads((FIXTURES / f"{case}.json").read_text(encoding="utf-8"))["body"]
+    text = "".join(block["text"] for block in body["content"] if block["type"] == "text")
+    answer: dict[str, Any] = json.loads(text)
+    return answer
+
+
+DIAGNOSIS = recorded_answer("diagnosis-success")
+REPORT = recorded_answer("report-success-claude-haiku-5-5")
+Reply = dict[str, Any] | LLMError
+
+
+class FakeProvider:
+    """Answers model calls from a shared script, across every client the page builds."""
+
+    def __init__(self) -> None:
+        self.replies: list[Reply] = []
+        self.check_error: LLMErrorKind | None = None
+        self.log: list[str] = []
+
+    def create_client(self, provider: Provider, api_key: str, model: str) -> LLMClient:
+        assert api_key == KEY
+        return FakeClient(self)
+
+
+class FakeClient:
+    def __init__(self, provider: FakeProvider) -> None:
+        self.provider = provider
+        self.answered = 0
+
+    def complete_structured(
+        self, system: str, user: str, schema: dict[str, Any], max_tokens: int
+    ) -> dict[str, Any]:
+        self.provider.log.append("call")
+        reply = self.provider.replies.pop(0)
+        if isinstance(reply, LLMError):
+            raise reply
+        self.answered += 1
+        return reply
+
+    def check_access(self) -> None:
+        self.provider.log.append("check")
+        if self.provider.check_error is not None:
+            raise LLMError(self.provider.check_error)
+
+    def usage(self) -> Usage:
+        return Usage(
+            input_tokens=CALL_INPUT_TOKENS * self.answered,
+            output_tokens=CALL_OUTPUT_TOKENS * self.answered,
+            calls=self.answered,
+        )
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch) -> FakeProvider:
+    provider = FakeProvider()
+    monkeypatch.setattr(factory, "create_client", provider.create_client)
+    return provider
+
+
+def live_app(key: str = KEY, scenario: str = SCENARIO) -> AppTest:
+    app = AppTest.from_file(str(APP), default_timeout=RUN_TIMEOUT_SECONDS)
+    app.run()
+    app.segmented_control(key="mode").set_value("live").run()
+    app.text_input[0].input(key).run()
+    app.text_area(key="live_scenario").input(scenario).run()
+    return app
+
+
+def button(app: AppTest, label_key: str) -> Any:
+    return next(b for b in app.button if b.label == t(label_key))
+
+
+def analyze(app: AppTest) -> AppTest:
+    button(app, "live.analyze_button").click().run()
+    return app
+
+
+def markdown_text(app: AppTest) -> list[str]:
+    return [element.value for element in app.markdown]
+
+
+def shown_text(app: AppTest) -> list[str]:
+    elements = [*app.markdown, *app.caption, *app.info, *app.warning, *app.error, *app.success]
+    return [str(element.value) for element in elements]
+
+
+def test_analyze_is_disabled_until_there_is_a_key_and_a_scenario(fake: FakeProvider) -> None:
+    assert button(live_app(key="  "), "live.analyze_button").disabled
+    assert button(live_app(scenario="   "), "live.analyze_button").disabled
+    assert not button(live_app(), "live.analyze_button").disabled
+
+
+def test_full_run_checks_the_key_then_shows_the_live_report(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+
+    app = analyze(live_app())
+
+    assert not app.exception
+    assert fake.log == ["check", "call", "call"]
+    assert LIVE_BADGE in markdown_text(app)
+    assert t("live.report_title") in [header.value for header in app.header]
+    assert len(app.get("download_button")) == 2
+    assert app.data_editor, "a Live report is editable"
+    assert not app.error
+
+
+def test_full_run_records_its_details_under_the_hood(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+
+    app = analyze(live_app())
+
+    hood = [element.value for element in app.expander[-1].markdown]
+    assert f"**{t('hood.engine')}:** {t('hood.live_engine')}" in hood
+    tokens = t("hood.token_counts", input=2 * CALL_INPUT_TOKENS, output=2 * CALL_OUTPUT_TOKENS)
+    assert f"**{t('hood.tokens')}:** {tokens}" in hood
+    assert any(line.startswith(f"**{t('hood.latency')}:** diagnosis ") for line in hood)
+
+
+def test_the_key_never_appears_on_the_page(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+
+    app = analyze(live_app())
+
+    assert all(KEY not in text for text in shown_text(app))
+
+
+def test_a_key_that_already_passed_is_not_checked_again(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+    app = live_app()
+    button(app, "live.check_button").click().run()
+
+    analyze(app)
+
+    # One check from the button, none from Analyze.
+    assert fake.log == ["check", "call", "call"]
+
+
+def test_a_failed_key_check_stops_the_run_before_any_model_call(fake: FakeProvider) -> None:
+    fake.check_error = LLMErrorKind.INVALID_KEY
+
+    app = analyze(live_app())
+
+    assert not app.exception
+    assert fake.log == ["check"]
+    assert t("errors.llm.invalid_key") in [error.value for error in app.error]
+    assert LIVE_BADGE not in markdown_text(app)
+
+
+@pytest.mark.parametrize("kind", list(LLMErrorKind))
+def test_stage_1_failure_shows_its_message_and_no_result(
+    fake: FakeProvider, kind: LLMErrorKind
+) -> None:
+    fake.replies = [LLMError(kind)]
+
+    app = analyze(live_app())
+
+    assert not app.exception
+    assert [error.value for error in app.error] == [t(f"errors.llm.{kind}")]
+    assert LIVE_BADGE not in markdown_text(app)
+
+
+@pytest.mark.parametrize("kind", list(LLMErrorKind))
+def test_stage_2_failure_keeps_the_diagnosis_and_offers_a_retry(
+    fake: FakeProvider, kind: LLMErrorKind
+) -> None:
+    fake.replies = [DIAGNOSIS, LLMError(kind)]
+
+    app = analyze(live_app())
+
+    assert not app.exception
+    assert [error.value for error in app.error] == [t(f"errors.llm.{kind}")]
+    assert LIVE_BADGE in markdown_text(app)
+    assert t("live.report_missing") in [warning.value for warning in app.warning]
+    assert button(app, "live.retry_button")
+    assert not app.get("download_button")
+
+
+def test_retry_repeats_only_stage_2(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, LLMError(LLMErrorKind.TIMEOUT)]
+    app = analyze(live_app())
+    fake.replies = [REPORT]
+    fake.log.clear()
+
+    button(app, "live.retry_button").click().run()
+
+    assert not app.exception
+    assert fake.log == ["call"]
+    assert not app.error
+    assert len(app.get("download_button")) == 2
+    hood = [element.value for element in app.expander[-1].markdown]
+    # Both stages' answered calls count: one before the failure, one in the retry.
+    tokens = t("hood.token_counts", input=2 * CALL_INPUT_TOKENS, output=2 * CALL_OUTPUT_TOKENS)
+    assert f"**{t('hood.tokens')}:** {tokens}" in hood
+
+
+def test_a_project_that_needs_no_report_skips_stage_2(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS | {"classification": "healthy"}]
+
+    app = analyze(live_app())
+
+    assert not app.exception
+    assert fake.log == ["check", "call"]
+    assert t("input_classification.healthy") in [s.value for s in app.subheader]
+    assert t("live.report_missing") not in [warning.value for warning in app.warning]
+
+
+def test_every_input_is_disabled_while_a_run_is_in_progress(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = live_app()
+
+    def stop_here(provider: Provider, api_key: str, model: str) -> LLMClient:
+        # Freezes the page mid-run, so the form drawn for the run can be inspected.
+        raise RuntimeError("stopped mid-run")
+
+    monkeypatch.setattr(factory, "create_client", stop_here)
+    analyze(app)
+
+    widgets = [*app.selectbox, *app.text_input, *app.text_area, *app.button]
+    assert app.exception
+    assert widgets and all(widget.disabled for widget in widgets)

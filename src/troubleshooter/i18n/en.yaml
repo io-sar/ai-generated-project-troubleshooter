@@ -80,6 +80,16 @@ live:
   checking: Checking your key…
   check_ok: Your key works with this model. Checking it cost nothing.
   report_title: Your project
+  analyze_button: Analyze
+  running: Analyzing your project…
+  step_key: Checking your key
+  step_diagnose: Diagnosing the project (1 of 2)
+  step_generate: Writing the report (2 of 2)
+  done: Done
+  report_missing: >-
+    The diagnosis is ready, but the full report couldn't be written. You can retry just
+    the report; the diagnosis is kept.
+  retry_button: Retry the report
   scenario_label: Describe your project
   scenario_notice: >-
     Don't paste confidential information. Your text is sent to {provider} to write the

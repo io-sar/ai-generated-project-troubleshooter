@@ -69,8 +69,10 @@ def test_live_mode_shows_the_form_instead_of_the_samples() -> None:
     ]
     assert [field.label for field in app.text_input] == [t("live.key_label")]
     assert [area.label for area in app.text_area] == [t("live.scenario_label")]
-    # Analyze arrives with the run flow in #85.
-    assert [button.label for button in app.button] == [t("live.check_button")]
+    assert [button.label for button in app.button] == [
+        t("live.check_button"),
+        t("live.analyze_button"),
+    ]
 
 
 def test_live_mode_offers_claude_its_curated_models_and_every_project_type() -> None:

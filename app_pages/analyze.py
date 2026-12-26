@@ -7,20 +7,26 @@ may not import `llm`. Errors cross back to `ui` as their codes only.
 """
 
 import logging
+import time
 from datetime import UTC, datetime
 
 import streamlit as st
+from streamlit.elements.lib.mutable_status_container import StatusContainer
 
 import troubleshooter
 from troubleshooter import config
-from troubleshooter.domain.models import Sample
+from troubleshooter.domain.models import LiveRun, LiveRunInfo, Sample, Scenario
+from troubleshooter.domain.triage import needs_report
+from troubleshooter.engines.llm_engine import LLMEngine, Prompts
+from troubleshooter.engines.prompts import load_prompts
 from troubleshooter.engines.sample_engine import SampleFormatError, list_sample_ids, load_sample
 from troubleshooter.i18n import t
 from troubleshooter.llm import factory
-from troubleshooter.llm.base import Provider
+from troubleshooter.llm.base import LLMClient, Provider
 from troubleshooter.llm.errors import LLMError
 from troubleshooter.ui import state
-from troubleshooter.ui.live_form import render_live_form
+from troubleshooter.ui.live_form import LiveRequest, render_live_form
+from troubleshooter.ui.live_view import render_live_result
 from troubleshooter.ui.report_view import (
     render_changes,
     render_comparison,
@@ -60,6 +66,104 @@ def check_key(provider: str, model: str) -> str:
     return state.KEY_CHECK_OK
 
 
+def run_live_action(action: str, request: LiveRequest) -> None:
+    """Do the pending Live action, then rerun so the form is enabled again.
+
+    "analyze" checks the key if needed, diagnoses the scenario and, for a troubled project,
+    writes the report. "retry" writes the report for the diagnosis already shown. The
+    diagnosis is shown as soon as it exists, so it is kept if stage 2 fails.
+    """
+    client = factory.create_client(
+        Provider(request.provider), state.visitor_key().strip(), request.model
+    )
+    prompts = load_prompts()
+    engine = LLMEngine(client, prompts)
+    error: str | None = None
+    try:
+        with st.status(t("live.running")) as status:
+            ensure_key_checked(client, request.model, status)
+            run = state.shown_live_run()
+            if action == "analyze" or run is None:
+                run = diagnose(engine, client, prompts, request, status)
+            if needs_report(run.diagnosis):
+                write_report(engine, client, run, status)
+            status.update(label=t("live.done"), state="complete")
+    except LLMError as failure:
+        error = failure.kind.value
+    state.finish_live_action(error)
+    st.rerun()
+
+
+def ensure_key_checked(client: LLMClient, model: str, status: StatusContainer) -> None:
+    """Run the free key check first, unless this key already passed it for `model`."""
+    if state.key_check_outcome(model) == state.KEY_CHECK_OK:
+        return
+    status.write(t("live.step_key"))
+    try:
+        client.check_access()
+    except LLMError as failure:
+        state.save_key_check(model, failure.kind.value)
+        raise
+    state.save_key_check(model, state.KEY_CHECK_OK)
+
+
+def diagnose(
+    engine: LLMEngine,
+    client: LLMClient,
+    prompts: Prompts,
+    request: LiveRequest,
+    status: StatusContainer,
+) -> LiveRun:
+    """Run stage 1, show its diagnosis as a new Live run, and return that run."""
+    status.write(t("live.step_diagnose"))
+    scenario = Scenario(project_type=request.project_type, text=request.scenario)
+    started = time.monotonic()
+    diagnosis = engine.diagnose(scenario)
+    usage = client.usage()
+    run = LiveRun(
+        scenario=scenario,
+        diagnosis=diagnosis,
+        run=LiveRunInfo(
+            provider=request.provider,
+            model=request.model,
+            prompt_versions=prompt_versions(prompts),
+            ran_at=datetime.now(UTC),
+            diagnose_ms=elapsed_ms(started),
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+        ),
+    )
+    state.show_live_run(run)
+    return run
+
+
+def write_report(
+    engine: LLMEngine, client: LLMClient, run: LiveRun, status: StatusContainer
+) -> None:
+    """Run stage 2 for `run` and show the run with its report."""
+    status.write(t("live.step_generate"))
+    before = client.usage()
+    started = time.monotonic()
+    report = engine.generate(run.scenario, run.diagnosis)
+    after = client.usage()
+    info = run.run.model_copy(
+        update={
+            "generate_ms": elapsed_ms(started),
+            "input_tokens": run.run.input_tokens + after.input_tokens - before.input_tokens,
+            "output_tokens": run.run.output_tokens + after.output_tokens - before.output_tokens,
+        }
+    )
+    state.show_live_run(run.model_copy(update={"report": report, "run": info}))
+
+
+def prompt_versions(prompts: Prompts) -> dict[str, str]:
+    return {p.id: p.version for p in (prompts.diagnose, prompts.generate, prompts.repair)}
+
+
+def elapsed_ms(started: float) -> int:
+    return round((time.monotonic() - started) * 1000)
+
+
 st.title(t("app.title"))
 st.caption(t("app.version", version=troubleshooter.__version__))
 
@@ -72,8 +176,11 @@ mode = st.segmented_control(
     key="mode",
 )
 if mode == "live":
-    # TODO(#85): add Analyze and run the Live pipeline. Until then the form only collects input.
-    render_live_form(check_key)
+    action = state.pending_live_action()
+    request = render_live_form(check_key, busy=action is not None)
+    if action is not None:
+        run_live_action(action, request)
+    render_live_result(state.shown_live_run(), state.live_error())
     st.stop()
 
 samples = available_samples()

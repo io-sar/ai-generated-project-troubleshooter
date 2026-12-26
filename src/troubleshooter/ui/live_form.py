@@ -42,11 +42,13 @@ def key_notice() -> str:
 KeyChecker = Callable[[str, str], str]
 
 
-def render_live_form(check_key: KeyChecker) -> LiveRequest:
+def render_live_form(check_key: KeyChecker, *, busy: bool) -> LiveRequest:
     """Draw the Live mode form with its trust notices and return the visitor's choices.
 
     Args:
         check_key: Runs when the visitor clicks Check key. See `KeyChecker`.
+        busy: A run is in progress. Every input is disabled, because in Streamlit a click
+            during a run interrupts it. Each widget has a key, so its value survives.
     """
     provider = st.selectbox(
         t("live.provider_label"),
@@ -54,6 +56,8 @@ def render_live_form(check_key: KeyChecker) -> LiveRequest:
         index=0,
         format_func=lambda code: t(f"provider.{code}"),
         on_change=state.clear_key_check,
+        key="live_provider",
+        disabled=busy,
     )
     model = st.selectbox(
         t("live.model_label"),
@@ -61,6 +65,8 @@ def render_live_form(check_key: KeyChecker) -> LiveRequest:
         index=0,
         format_func=lambda model_id: t(f"model.{model_id}"),
         on_change=state.clear_key_check,
+        key="live_model",
+        disabled=busy,
     )
     project_types = list(ProjectType)
     project_type = st.selectbox(
@@ -68,6 +74,8 @@ def render_live_form(check_key: KeyChecker) -> LiveRequest:
         project_types,
         index=0,
         format_func=lambda code: t(f"project_type.{code}"),
+        key="live_project_type",
+        disabled=busy,
     )
     # Notices sit above the field they're about, so the visitor reads them before typing.
     st.info(key_notice())
@@ -76,17 +84,28 @@ def render_live_form(check_key: KeyChecker) -> LiveRequest:
         type="password",
         key=state.VISITOR_KEY_WIDGET,
         on_change=state.clear_key_check,
+        disabled=busy,
     )
     st.caption(t("live.key_help", url=config.API_KEY_PAGES[provider]))
-    _render_key_check(provider, model, check_key)
+    _render_key_check(provider, model, check_key, busy)
     st.info(t("live.scenario_notice", provider=t(f"provider.{provider}")))
-    scenario = st.text_area(t("live.scenario_label"), max_chars=SCENARIO_MAX_CHARS)
+    scenario = st.text_area(
+        t("live.scenario_label"), max_chars=SCENARIO_MAX_CHARS, key="live_scenario", disabled=busy
+    )
+    ready = bool(state.visitor_key().strip()) and bool(scenario.strip())
+    st.button(
+        t("live.analyze_button"),
+        type="primary",
+        disabled=busy or not ready,
+        on_click=state.request_live_action,
+        args=("analyze",),
+    )
     return LiveRequest(provider, model, project_type, scenario)
 
 
-def _render_key_check(provider: str, model: str, check_key: KeyChecker) -> None:
+def _render_key_check(provider: str, model: str, check_key: KeyChecker, busy: bool) -> None:
     has_key = bool(state.visitor_key().strip())
-    if st.button(t("live.check_button"), disabled=not has_key):
+    if st.button(t("live.check_button"), disabled=busy or not has_key):
         with st.spinner(t("live.checking")):
             state.save_key_check(model, check_key(provider, model))
     outcome = state.key_check_outcome(model)
