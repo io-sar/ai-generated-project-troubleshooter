@@ -25,6 +25,9 @@ _EDITED_KEY = "edited_report"
 _EDIT_VERSION_KEY = "edit_version"
 # The widget key of the Live mode key field. Streamlit keeps its value in this session only.
 VISITOR_KEY_WIDGET = "visitor_api_key"
+_KEY_CHECK_KEY = "key_check"
+# The outcome code of a key check that passed. A failed check stores its error code instead.
+KEY_CHECK_OK = "ok"
 
 # The risk fields a visitor's row may set. Anything else in the row, such as a display-only
 # risk score column, is not part of the risk.
@@ -290,6 +293,29 @@ def visitor_key() -> str:
     """
     key = st.session_state.get(VISITOR_KEY_WIDGET)
     return key if isinstance(key, str) else ""
+
+
+def save_key_check(model: str, outcome: str) -> None:
+    """Remember the outcome of checking the current key with `model`.
+
+    Args:
+        model: The model the key was checked with.
+        outcome: `KEY_CHECK_OK`, or the code of the error the check raised.
+    """
+    st.session_state[_KEY_CHECK_KEY] = (model, outcome)
+
+
+def key_check_outcome(model: str) -> str | None:
+    """Return the outcome of the last check of the current key with `model`, if any."""
+    saved = st.session_state.get(_KEY_CHECK_KEY)
+    if isinstance(saved, tuple) and saved[0] == model:
+        return str(saved[1])
+    return None
+
+
+def clear_key_check() -> None:
+    """Forget the last key check. Called when the key, provider or model changes."""
+    st.session_state.pop(_KEY_CHECK_KEY, None)
 
 
 def editor_key(name: str) -> str:

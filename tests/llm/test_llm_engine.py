@@ -62,6 +62,9 @@ class ScriptedClient:
             raise reply
         return copy.deepcopy(reply)
 
+    def check_access(self) -> None:
+        """The engine never checks the key; the page does, before a run."""
+
 
 def engine(*replies: Reply) -> tuple[LLMEngine, ScriptedClient]:
     client = ScriptedClient(*replies)

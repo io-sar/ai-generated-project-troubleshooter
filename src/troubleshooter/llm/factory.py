@@ -7,8 +7,9 @@ or shared between sessions.
 import anthropic
 
 from troubleshooter import config
-from troubleshooter.llm.anthropic_client import AnthropicClient
+from troubleshooter.llm.anthropic_client import KEY_PREFIX, AnthropicClient
 from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.llm.errors import LLMError, LLMErrorKind
 
 
 def create_client(provider: Provider, api_key: str, model: str) -> LLMClient:
@@ -22,6 +23,8 @@ def create_client(provider: Provider, api_key: str, model: str) -> LLMClient:
 
     Raises:
         ValueError: The key is empty, or the model isn't offered for the provider.
+        LLMError: With kind `WRONG_PROVIDER_KEY`, if the key is plainly another provider's.
+            The check is local, so that key is never sent to this provider.
     """
     if not api_key.strip():
         raise ValueError("The API key is empty")
@@ -29,6 +32,8 @@ def create_client(provider: Provider, api_key: str, model: str) -> LLMClient:
         raise ValueError(f"Model {model} is not offered for {provider.value}")
     match provider:
         case Provider.ANTHROPIC:
+            if not api_key.startswith(KEY_PREFIX):
+                raise LLMError(LLMErrorKind.WRONG_PROVIDER_KEY)
             sdk = anthropic.Anthropic(
                 api_key=api_key,
                 base_url=config.ANTHROPIC_BASE_URL,

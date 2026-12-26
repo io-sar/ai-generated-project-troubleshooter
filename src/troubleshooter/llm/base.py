@@ -41,3 +41,14 @@ class LLMClient(Protocol):
                 output that fails validation.
         """
         ...
+
+    def check_access(self) -> None:
+        """Confirm the key works and can use this model, without spending credit.
+
+        It can't tell whether the key has credit left: that shows on the first real call.
+
+        Raises:
+            LLMError: The key or model can't be used, or the check itself failed. Its
+                `kind` says why.
+        """
+        ...

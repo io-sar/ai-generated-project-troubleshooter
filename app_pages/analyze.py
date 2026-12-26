@@ -1,6 +1,9 @@
 """Main page: pick a sample, click Analyze, read the report. Live mode uses the visitor's text.
 
 A link such as ``?sample=<id>`` opens that sample's report directly.
+
+This page builds the model client from the visitor's key and passes it in, because `ui`
+may not import `llm`. Errors cross back to `ui` as their codes only.
 """
 
 import logging
@@ -13,6 +16,9 @@ from troubleshooter import config
 from troubleshooter.domain.models import Sample
 from troubleshooter.engines.sample_engine import SampleFormatError, list_sample_ids, load_sample
 from troubleshooter.i18n import t
+from troubleshooter.llm import factory
+from troubleshooter.llm.base import Provider
+from troubleshooter.llm.errors import LLMError
 from troubleshooter.ui import state
 from troubleshooter.ui.live_form import render_live_form
 from troubleshooter.ui.report_view import (
@@ -40,6 +46,18 @@ def available_samples() -> dict[str, Sample]:
     return samples
 
 
+def check_key(provider: str, model: str) -> str:
+    """Check the visitor's key with `model`. Returns the outcome code for `ui`.
+
+    A new client is built for each check and never kept, so the key stays in session state.
+    """
+    try:
+        factory.create_client(Provider(provider), state.visitor_key().strip(), model).check_access()
+    except LLMError as error:
+        return error.kind.value
+    return state.KEY_CHECK_OK
+
+
 st.title(t("app.title"))
 st.caption(t("app.version", version=troubleshooter.__version__))
 
@@ -53,7 +71,7 @@ mode = st.segmented_control(
 )
 if mode == "live":
     # TODO(#85): add Analyze and run the Live pipeline. Until then the form only collects input.
-    render_live_form()
+    render_live_form(check_key)
     st.stop()
 
 samples = available_samples()

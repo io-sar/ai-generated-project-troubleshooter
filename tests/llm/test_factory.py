@@ -3,6 +3,7 @@ import pytest
 from troubleshooter import config
 from troubleshooter.llm.anthropic_client import AnthropicClient
 from troubleshooter.llm.base import Provider
+from troubleshooter.llm.errors import LLMError, LLMErrorKind
 from troubleshooter.llm.factory import create_client
 
 KEY = "sk-ant-test-0000"
@@ -35,3 +36,12 @@ def test_empty_key_is_rejected(key: str) -> None:
 def test_model_not_offered_is_rejected(model: str) -> None:
     with pytest.raises(ValueError, match="not offered"):
         create_client(Provider.ANTHROPIC, KEY, model)
+
+
+@pytest.mark.parametrize("key", ["sk-proj-abc123", "sk-abc123", "AIzaSyExample", "gsk_example"])
+def test_another_providers_key_is_refused_before_any_call(key: str) -> None:
+    # No client is built, so the key can't reach Anthropic.
+    with pytest.raises(LLMError) as caught:
+        create_client(Provider.ANTHROPIC, key, config.MODELS["anthropic"].default)
+
+    assert caught.value.kind is LLMErrorKind.WRONG_PROVIDER_KEY

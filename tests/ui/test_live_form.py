@@ -1,11 +1,16 @@
 from pathlib import Path
+from typing import Any
 
+import httpx2
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from troubleshooter import config
 from troubleshooter.domain.codes import ProjectType
 from troubleshooter.i18n import t
+from troubleshooter.llm import factory
+from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.llm.errors import LLMError, LLMErrorKind
 from troubleshooter.ui.live_form import key_notice
 from troubleshooter.ui.state import VISITOR_KEY_WIDGET
 
@@ -64,7 +69,7 @@ def test_live_mode_shows_the_form_instead_of_the_samples() -> None:
     assert [field.label for field in app.text_input] == [t("live.key_label")]
     assert [area.label for area in app.text_area] == [t("live.scenario_label")]
     # Analyze arrives with the run flow in #85.
-    assert not app.button
+    assert [button.label for button in app.button] == [t("live.check_button")]
 
 
 def test_live_mode_offers_claude_its_curated_models_and_every_project_type() -> None:
@@ -150,3 +155,126 @@ def test_switching_back_to_samples_hides_the_form() -> None:
     assert selectbox_labels(app) == [t("analyze.sample_label")]
     assert not app.text_input
     assert not app.text_area
+
+
+# Key check
+
+
+class FakeKeyClient:
+    """Stands in for the model client. Its check passes, or raises the error it was given."""
+
+    def __init__(self, error: LLMErrorKind | None) -> None:
+        self.error = error
+
+    def complete_structured(
+        self, system: str, user: str, schema: dict[str, Any], max_tokens: int
+    ) -> dict[str, Any]:
+        raise AssertionError("The key check must not make a model call")
+
+    def check_access(self) -> None:
+        if self.error is not None:
+            raise LLMError(self.error)
+
+
+@pytest.fixture
+def built_clients(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """Make the page build fake clients that pass the check, and record each (key, model)."""
+    return fake_clients(monkeypatch, None)
+
+
+def fake_clients(
+    monkeypatch: pytest.MonkeyPatch, error: LLMErrorKind | None
+) -> list[tuple[str, str]]:
+    built: list[tuple[str, str]] = []
+
+    def create_client(provider: Provider, api_key: str, model: str) -> LLMClient:
+        built.append((api_key, model))
+        return FakeKeyClient(error)
+
+    monkeypatch.setattr(factory, "create_client", create_client)
+    return built
+
+
+def check_key(app: AppTest, key: str) -> AppTest:
+    app.text_input[0].input(key).run()
+    app.button[0].click().run()
+    return app
+
+
+def test_key_help_says_a_subscription_is_not_an_api_key() -> None:
+    app = live_mode()
+
+    help_text = t("live.key_help", url=config.API_KEY_PAGES["anthropic"])
+    assert help_text in [caption.value for caption in app.caption]
+    assert "](https://platform.claude.com/settings/keys)" in help_text
+
+
+def test_check_key_is_disabled_until_a_key_is_entered() -> None:
+    app = live_mode()
+
+    assert app.button[0].label == t("live.check_button")
+    assert app.button[0].disabled
+    app.text_input[0].input("   ").run()
+    assert app.button[0].disabled
+
+
+def test_a_working_key_passes_the_check(built_clients: list[tuple[str, str]]) -> None:
+    app = check_key(live_mode(), f"  {CANARY_KEY}  ")
+
+    assert not app.exception
+    assert [s.value for s in app.success] == [t("live.check_ok")]
+    assert built_clients == [(CANARY_KEY, config.MODELS["anthropic"].default)]
+    assert all(CANARY_KEY not in text for text in shown_text(app))
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        LLMErrorKind.INVALID_KEY,
+        LLMErrorKind.MODEL_UNAVAILABLE,
+        LLMErrorKind.RATE_LIMITED,
+        LLMErrorKind.PROVIDER_UNAVAILABLE,
+    ],
+)
+def test_a_failed_check_shows_its_own_message(
+    kind: LLMErrorKind, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_clients(monkeypatch, kind)
+
+    app = check_key(live_mode(), CANARY_KEY)
+
+    assert not app.exception
+    assert [e.value for e in app.error] == [t(f"errors.llm.{kind}")]
+    assert not app.success
+    assert all(CANARY_KEY not in text for text in shown_text(app))
+
+
+def test_another_providers_key_is_refused_without_a_network_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def no_network(*args: object, **kwargs: object) -> None:
+        raise AssertionError("The key must not be sent anywhere")
+
+    monkeypatch.setattr(httpx2.Client, "send", no_network)
+
+    app = check_key(live_mode(), "sk-proj-not-a-claude-key")
+
+    assert not app.exception
+    assert [e.value for e in app.error] == [t("errors.llm.wrong_provider_key")]
+
+
+def test_changing_the_key_clears_the_last_check(built_clients: list[tuple[str, str]]) -> None:
+    app = check_key(live_mode(), CANARY_KEY)
+
+    app.text_input[0].input(CANARY_KEY + "-other").run()
+
+    assert not app.success
+    assert not app.error
+
+
+def test_changing_the_model_clears_the_last_check(built_clients: list[tuple[str, str]]) -> None:
+    app = check_key(live_mode(), CANARY_KEY)
+
+    app.selectbox[1].select(config.MODELS["anthropic"].alternatives[0]).run()
+
+    assert not app.success

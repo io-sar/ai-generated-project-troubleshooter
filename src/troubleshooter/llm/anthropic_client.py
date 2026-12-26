@@ -64,12 +64,33 @@ class AnthropicClient:
         self._log(started, message.stop_reason or "unknown", message)
         return _answer(message)
 
-    def _log(self, started: float, outcome: str, message: Message | None = None) -> None:
+    def check_access(self) -> None:
+        """Look up the model with the key. See `LLMClient.check_access`.
+
+        Reading a model's details is free, and fails the same way a call would for a bad
+        key (401) or a model the key can't use (403 or 404).
+        """
+        started = time.monotonic()
+        try:
+            self._sdk.models.retrieve(self._model)
+        except anthropic.AnthropicError as error:
+            kind = error_kind(error, self._sdk.api_key)
+            self._log(started, kind.value, call="key check")
+            raise LLMError(kind) from None
+        self._log(started, "ok", call="key check")
+
+    def _log(
+        self,
+        started: float,
+        outcome: str,
+        message: Message | None = None,
+        call: str = "model call",
+    ) -> None:
         # Metadata only: never the key, the prompt or the answer.
         usage = message.usage if message else None
         logger.info(
-            "model call provider=%s model=%s latency_ms=%d input_tokens=%s "
-            "output_tokens=%s outcome=%s",
+            "%s provider=%s model=%s latency_ms=%d input_tokens=%s output_tokens=%s outcome=%s",
+            call,
             PROVIDER,
             self._model,
             (time.monotonic() - started) * 1000,

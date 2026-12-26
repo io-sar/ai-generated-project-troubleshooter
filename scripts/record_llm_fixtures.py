@@ -1,6 +1,7 @@
 """Record real Anthropic responses for the adapter tests. Local only, and it costs money.
 
 Run with: uv run python scripts/record_llm_fixtures.py [--models MODEL ...]
+Or, for the key check cases only, which are free: ... record_llm_fixtures.py --key-check
 
 The key is read from ANTHROPIC_API_KEY in the gitignored local secrets file, and is never
 printed or saved. Each response is saved as its status code and JSON body only, with no
@@ -81,13 +82,7 @@ class Recording:
         """Make one call and save its raw response as `<case>.json`."""
         used_key = key or self.key
         transport = RecordingTransport()
-        sdk = anthropic.Anthropic(
-            api_key=used_key,
-            timeout=config.LLM_TIMEOUT_SECONDS,
-            max_retries=0,
-            http_client=httpx2.Client(transport=transport),
-        )
-        client = AnthropicClient(sdk, model, config.LLM_EFFORT)
+        client = _client(used_key, model, transport)
         try:
             client.complete_structured(
                 self.system, self.user, answer.model_json_schema(), max_tokens
@@ -97,11 +92,37 @@ class Recording:
             outcome = error.kind.value
         except InvalidOutputError:
             outcome = "invalid_output"
+        self._save(case, model, used_key, transport, outcome)
+
+    def record_key_check(self, case: str, model: str, key: str | None = None) -> None:
+        """Run one free key check and save its raw response as `<case>.json`."""
+        used_key = key or self.key
+        transport = RecordingTransport()
+        try:
+            _client(used_key, model, transport).check_access()
+            outcome = "ok"
+        except LLMError as error:
+            outcome = error.kind.value
+        self._save(case, model, used_key, transport, outcome)
+
+    def _save(
+        self, case: str, model: str, used_key: str, transport: RecordingTransport, outcome: str
+    ) -> None:
         status, body = transport.responses[-1]
         text = fixture_text(case, model, status, body, [self.key, used_key])
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         (OUT_DIR / f"{case}.json").write_text(text, encoding="utf-8")
         logger.info("recorded case=%s model=%s status=%s outcome=%s", case, model, status, outcome)
+
+
+def _client(key: str, model: str, transport: RecordingTransport) -> AnthropicClient:
+    sdk = anthropic.Anthropic(
+        api_key=key,
+        timeout=config.LLM_TIMEOUT_SECONDS,
+        max_retries=0,
+        http_client=httpx2.Client(transport=transport),
+    )
+    return AnthropicClient(sdk, model, config.LLM_EFFORT)
 
 
 def main() -> int:
@@ -114,6 +135,11 @@ def main() -> int:
         choices=config.MODELS["anthropic"].all,
         help="Models to record a full report from (default: the default model only).",
     )
+    parser.add_argument(
+        "--key-check",
+        action="store_true",
+        help="Record only the key check cases. They read model details, which is free.",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, stream=sys.stdout)
     quiet_sdk_loggers()
@@ -125,6 +151,12 @@ def main() -> int:
         user=f"<scenario>\n{sample.scenario.text}\n</scenario>",
     )
     default = config.MODELS["anthropic"].default
+
+    if args.key_check:
+        run.record_key_check("key-check-success", default)
+        run.record_key_check("key-check-invalid-key", default, key=INVALID_KEY)
+        run.record_key_check("key-check-unknown-model", UNKNOWN_MODEL)
+        return 0
 
     run.record("diagnosis-success", default, Diagnosis, config.DIAGNOSE_MAX_TOKENS)
     for model in args.models:

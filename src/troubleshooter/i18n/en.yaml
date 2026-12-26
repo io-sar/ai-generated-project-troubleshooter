@@ -73,6 +73,12 @@ live:
     anything else, don't enter your key. Your key stays in this browser session only and is
     never stored or logged, and you can [check the code]({repo_url}). Use a temporary key
     with a low spending limit, and delete it when you're done.
+  key_help: >-
+    A Claude Pro or Max subscription doesn't include an API key. API use is set up and
+    billed separately: [create a key]({url}).
+  check_button: Check key
+  checking: Checking your key…
+  check_ok: Your key works with this model. Checking it cost nothing.
   scenario_label: Describe your project
   scenario_notice: >-
     Don't paste confidential information. Your text is sent to {provider} to write the
@@ -200,6 +206,33 @@ short:
 errors:
   sample_not_found: That sample doesn't exist. Pick one from the list below.
   no_samples: The samples can't be loaded right now. Please try again later.
+  llm:
+    invalid_key: >-
+      The provider didn't accept this key. Check that you copied all of it, and that it
+      hasn't been deleted.
+    wrong_provider_key: >-
+      This looks like another provider's key. Paste a Claude API key, which starts with
+      sk-ant-.
+    no_credit: >-
+      This key has no credit left, or has reached its spending limit. Add credit or raise
+      the limit with your provider, then try again.
+    rate_limited: >-
+      This key has reached its provider's rate limit. Wait a minute and try again.
+    model_unavailable: >-
+      This key can't use the chosen model. Pick another model, or check your account's
+      access with your provider.
+    timeout: The provider took too long to answer. Please try again.
+    refusal: The model declined to answer this text. Try rewording your scenario.
+    truncated: >-
+      The answer was too long and got cut off. Please try again, or shorten your scenario.
+    provider_unavailable: >-
+      The provider can't be reached right now. Please try again in a few minutes.
+    request_rejected: >-
+      The provider rejected the app's request. This is a problem in the app, not with your
+      key. Please try again later.
+    invalid_answer: >-
+      The model's answer didn't fit the report format, even after one retry. Please try
+      again.
 
 project_type:
   software_delivery: Software delivery
