@@ -10,7 +10,7 @@ from troubleshooter.domain.codes import ProjectType
 from troubleshooter.domain.models import SCENARIO_MAX_CHARS
 from troubleshooter.i18n import t
 from troubleshooter.llm import factory
-from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.llm.base import LLMClient, Provider, Usage
 from troubleshooter.llm.errors import LLMError, LLMErrorKind
 from troubleshooter.ui.live_form import key_notice
 from troubleshooter.ui.state import VISITOR_KEY_WIDGET
@@ -175,6 +175,9 @@ class FakeKeyClient:
     def check_access(self) -> None:
         if self.error is not None:
             raise LLMError(self.error)
+
+    def usage(self) -> Usage:
+        return Usage()
 
 
 @pytest.fixture

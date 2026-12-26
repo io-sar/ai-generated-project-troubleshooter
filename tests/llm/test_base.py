@@ -1,7 +1,7 @@
 from typing import Any
 
 from troubleshooter import config
-from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.llm.base import LLMClient, Provider, Usage
 
 
 class FakeClient:
@@ -19,6 +19,9 @@ class FakeClient:
 
     def check_access(self) -> None:
         self.calls.append(("check_access", "", {}, 0))
+
+    def usage(self) -> Usage:
+        return Usage()
 
 
 def test_provider_codes_are_stable() -> None:

@@ -16,6 +16,7 @@ import httpx2
 import pytest
 
 from troubleshooter.llm.anthropic_client import AnthropicClient, error_kind
+from troubleshooter.llm.base import Usage
 from troubleshooter.llm.errors import InvalidOutputError, LLMError, LLMErrorKind
 
 KEY = "sk-ant-test-0000"
@@ -345,3 +346,39 @@ def test_key_check_logs_metadata_only(
     assert f"outcome={outcome}" in caplog.text
     assert KEY not in caplog.text
     assert CANARY not in caplog.text
+
+
+# Usage
+
+
+def test_usage_starts_at_zero() -> None:
+    assert make_client(reply(200, message('{"score": 4}'))).usage() == Usage()
+
+
+def test_usage_sums_every_answered_call() -> None:
+    client = make_client(reply(200, message('{"score": 4}')))
+
+    call(client)
+    call(client)
+
+    assert client.usage() == Usage(input_tokens=240, output_tokens=80, calls=2)
+
+
+def test_usage_counts_a_truncated_answer_but_not_a_failed_call() -> None:
+    truncated = make_client(reply(200, message('{"sco', stop_reason="max_tokens")))
+    failed = make_client(reply(500, api_error("api_error")))
+
+    for client in (truncated, failed):
+        with pytest.raises(LLMError):
+            call(client)
+
+    assert truncated.usage() == Usage(input_tokens=120, output_tokens=40, calls=1)
+    assert failed.usage() == Usage()
+
+
+def test_key_check_uses_no_tokens() -> None:
+    client = make_client(reply(200, MODEL_INFO))
+
+    client.check_access()
+
+    assert client.usage() == Usage()

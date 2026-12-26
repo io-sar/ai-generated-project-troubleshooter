@@ -14,6 +14,7 @@ from troubleshooter.domain.codes import InputClassification, ProjectType
 from troubleshooter.domain.models import Diagnosis, Report, Scenario
 from troubleshooter.engines.base import AnalysisEngine
 from troubleshooter.engines.llm_engine import TAG_REPLACEMENT, LLMEngine, Prompt, Prompts, wrap
+from troubleshooter.llm.base import Usage
 from troubleshooter.llm.errors import InvalidOutputError, LLMError, LLMErrorKind
 
 FIXTURES = Path(__file__).parent / "fixtures" / "anthropic"
@@ -64,6 +65,9 @@ class ScriptedClient:
 
     def check_access(self) -> None:
         """The engine never checks the key; the page does, before a run."""
+
+    def usage(self) -> Usage:
+        return Usage(calls=len(self.calls))
 
 
 def engine(*replies: Reply) -> tuple[LLMEngine, ScriptedClient]:

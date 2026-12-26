@@ -8,6 +8,7 @@ from typing import Any, Literal
 import anthropic
 from anthropic.types import Message, MessageParam, OutputConfigParam
 
+from troubleshooter.llm.base import Usage
 from troubleshooter.llm.errors import InvalidOutputError, LLMError, LLMErrorKind
 from troubleshooter.llm.schema import portable_schema
 
@@ -38,6 +39,7 @@ class AnthropicClient:
         self._sdk = sdk
         self._model = model
         self._effort = effort
+        self._usage = Usage()
 
     def complete_structured(
         self, system: str, user: str, schema: dict[str, Any], max_tokens: int
@@ -62,7 +64,19 @@ class AnthropicClient:
             self._log(started, kind.value)
             raise LLMError(kind) from None
         self._log(started, message.stop_reason or "unknown", message)
+        self._count(message)
         return _answer(message)
+
+    def usage(self) -> Usage:
+        """Return the tokens used so far. See `LLMClient.usage`."""
+        return self._usage
+
+    def _count(self, message: Message) -> None:
+        self._usage = Usage(
+            input_tokens=self._usage.input_tokens + message.usage.input_tokens,
+            output_tokens=self._usage.output_tokens + message.usage.output_tokens,
+            calls=self._usage.calls + 1,
+        )
 
     def check_access(self) -> None:
         """Look up the model with the key. See `LLMClient.check_access`.

@@ -1,5 +1,6 @@
 """The interface every engine uses to call a model, whatever the provider."""
 
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -12,6 +13,21 @@ class Provider(StrEnum):
     """
 
     ANTHROPIC = "anthropic"
+
+
+@dataclass(frozen=True)
+class Usage:
+    """Tokens used by one client's model calls so far, for the run details a visitor sees.
+
+    Attributes:
+        input_tokens: Tokens sent, summed over the calls that got an answer.
+        output_tokens: Tokens produced, thinking included, summed the same way.
+        calls: Model calls that got an answer. Failed calls and key checks aren't counted.
+    """
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    calls: int = 0
 
 
 class LLMClient(Protocol):
@@ -40,6 +56,10 @@ class LLMClient(Protocol):
             InvalidOutputError: The answer wasn't a JSON object. The caller treats it like
                 output that fails validation.
         """
+        ...
+
+    def usage(self) -> Usage:
+        """Return the tokens this client's model calls have used so far."""
         ...
 
     def check_access(self) -> None:
