@@ -79,6 +79,7 @@ live:
   check_button: Check key
   checking: Checking your key…
   check_ok: Your key works with this model. Checking it cost nothing.
+  report_title: Your project
   scenario_label: Describe your project
   scenario_notice: >-
     Don't paste confidential information. Your text is sent to {provider} to write the
@@ -186,6 +187,14 @@ hood:
   title: Under the hood
   engine: Engine
   sample_engine: Stored sample
+  live_engine: Live AI
+  ran_at: Run at
+  time_format: "%Y-%m-%d %H:%M UTC"
+  latency: Time taken
+  latency_stages: "diagnosis {diagnose:.1f} s, report {generate:.1f} s"
+  latency_diagnose_only: "diagnosis {diagnose:.1f} s"
+  tokens: Tokens
+  token_counts: "{input:,} in, {output:,} out"
   model: Model
   prompts: Prompt versions
   prompt_version: "{prompt} {version}"

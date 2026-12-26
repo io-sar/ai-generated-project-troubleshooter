@@ -22,12 +22,14 @@ from troubleshooter.llm.errors import LLMError
 from troubleshooter.ui import state
 from troubleshooter.ui.live_form import render_live_form
 from troubleshooter.ui.report_view import (
+    render_changes,
     render_comparison,
     render_downloads,
     render_report,
     render_report_header,
     render_short_result,
     render_under_the_hood,
+    sample_export,
 )
 
 # Streamlit runs pages as "__main__", so name the logger to place it under the project's.
@@ -106,7 +108,8 @@ if shown is not None:
     render_report_header(shown)
 if shown is not None and (report is None or shown.draft is None):
     # A project that needed no full report, such as a healthy one, gets a short result.
-    render_short_result(shown)
+    render_short_result(shown.diagnosis)
+    render_changes(shown)
     render_under_the_hood(None, shown.diagnosis, shown.run)
     st.page_link(config.HOW_BUILT_PAGE, label=t("how.link"))
 elif shown is not None and report is not None and shown.draft is not None:
@@ -126,7 +129,7 @@ elif shown is not None and report is not None and shown.draft is not None:
         # Edits are kept only in this session, never on disk, so say so before any editor.
         st.warning(t("edit.refresh_warning"))
         render_report(report, editable=True)
-    render_downloads(shown, report, generated_at=datetime.now(UTC))
+    render_downloads(sample_export(shown, report, datetime.now(UTC)), file_stem=shown.id)
     render_under_the_hood(report, shown.diagnosis, shown.run)
     # After the report, so a reader sees the result first and the build story last.
     st.page_link(config.HOW_BUILT_PAGE, label=t("how.link"))
