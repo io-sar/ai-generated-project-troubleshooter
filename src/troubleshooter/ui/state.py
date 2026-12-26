@@ -1,6 +1,6 @@
-"""The only layer that reads or changes the report in `st.session_state`.
+"""The only layer that reads or changes the report, or reads the key, in `st.session_state`.
 
-Each visitor's report lives in their own session, never in shared state.
+Each visitor's report and key live in their own session, never in shared state.
 
 Edits are applied by pure functions, which take the sample's original final version and
 return a new report. An item is marked human-adjusted exactly when it differs from the same
@@ -23,6 +23,8 @@ from troubleshooter.domain.scoring import label_for, risk_score, score_for, sugg
 _SAMPLE_KEY = "shown_sample"
 _EDITED_KEY = "edited_report"
 _EDIT_VERSION_KEY = "edit_version"
+# The widget key of the Live mode key field. Streamlit keeps its value in this session only.
+VISITOR_KEY_WIDGET = "visitor_api_key"
 
 # The risk fields a visitor's row may set. Anything else in the row, such as a display-only
 # risk score column, is not part of the risk.
@@ -278,6 +280,16 @@ def _editable() -> tuple[Report, Report]:
     if sample is None or sample.final is None or current is None:
         raise LookupError("There is no sample report shown to edit")
     return sample.final, current
+
+
+def visitor_key() -> str:
+    """Return the API key the visitor typed into the key field, or "" if there is none.
+
+    The key field writes to `VISITOR_KEY_WIDGET` in this session only. Reading it here keeps
+    every use of the key in one place that is easy to check.
+    """
+    key = st.session_state.get(VISITOR_KEY_WIDGET)
+    return key if isinstance(key, str) else ""
 
 
 def editor_key(name: str) -> str:

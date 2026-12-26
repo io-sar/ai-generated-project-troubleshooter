@@ -54,9 +54,35 @@ how:
     ci: CI checks
     repo: Full source code on GitHub
 
+mode:
+  label: Mode
+  demo: Samples (no key needed)
+  live: Live AI (your own key)
+
 analyze:
   sample_label: Sample scenario
   button: Analyze
+
+live:
+  provider_label: AI provider
+  model_label: Model
+  project_type_label: Project type
+  key_label: API key
+  key_notice: >-
+    Your key stays in this browser session only. It is never stored or logged, and you can
+    [check the code]({url}). To be safe, use a temporary key with a low spending limit.
+  scenario_label: Describe your project
+  scenario_notice: >-
+    Don't paste confidential information. Your text is sent to {provider} to write the
+    analysis.
+
+provider:
+  anthropic: Claude (Anthropic)
+
+model:
+  claude-haiku-5-5: Claude Haiku 5.5 (lowest cost)
+  claude-sonnet-5-5: Claude Sonnet 5.5
+  claude-opus-5-5: Claude Opus 5.5 (highest cost)
 
 report:
   scenario: Scenario

@@ -1,4 +1,4 @@
-"""Main page: pick a sample, click Analyze, read the report.
+"""Main page: pick a sample, click Analyze, read the report. Live mode uses the visitor's text.
 
 A link such as ``?sample=<id>`` opens that sample's report directly.
 """
@@ -14,6 +14,7 @@ from troubleshooter.domain.models import Sample
 from troubleshooter.engines.sample_engine import SampleFormatError, list_sample_ids, load_sample
 from troubleshooter.i18n import t
 from troubleshooter.ui import state
+from troubleshooter.ui.live_form import render_live_form
 from troubleshooter.ui.report_view import (
     render_comparison,
     render_downloads,
@@ -40,6 +41,19 @@ def available_samples() -> dict[str, Sample]:
 
 st.title(t("app.title"))
 st.caption(t("app.version", version=troubleshooter.__version__))
+
+mode = st.segmented_control(
+    t("mode.label"),
+    ["demo", "live"],
+    default="demo",
+    required=True,
+    format_func=lambda option: t(f"mode.{option}"),
+    key="mode",
+)
+if mode == "live":
+    # TODO(#85): add Analyze and run the Live pipeline. Until then the form only collects input.
+    render_live_form()
+    st.stop()
 
 samples = available_samples()
 if not samples:

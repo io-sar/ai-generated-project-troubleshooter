@@ -48,6 +48,10 @@ GENERATE_MAX_TOKENS = 16_000
 # A repair call lists at most this many validation errors, so its prompt stays small.
 REPAIR_MAX_ERRORS = 20
 
+# Hard limit on a visitor's scenario in Live mode (SPEC story 3). It keeps the prompt, and
+# so the visitor's cost, small.
+LIVE_MAX_CHARS = 4_000
+
 SAMPLES_DIR = Path(__file__).with_name("samples")
 PROMPTS_DIR = Path(__file__).with_name("prompts")
 # The prompt version each stage uses. A new version is a new file, so old runs stay traceable.

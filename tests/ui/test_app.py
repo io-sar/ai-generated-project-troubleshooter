@@ -293,7 +293,7 @@ def test_compare_view_shows_the_edited_final_read_only() -> None:
     app = run_app(sample=SAMPLE)
     edit_risks(app, {"deleted_rows": [3]})
 
-    app.segmented_control[0].set_value("compare").run()
+    app.segmented_control(key="report_view").set_value("compare").run()
 
     assert not app.data_editor
     assert [len(app.dataframe[0].value), len(app.dataframe[6].value)] == [5, 4]
@@ -375,7 +375,7 @@ def test_healthy_sample_shows_the_short_result(sample_copy: Path) -> None:
     assert f"- {escape_markdown('Vendor *SLA* review')}" in markdown_text(app)
     assert t("compare.changes") in [element.value for element in app.subheader]
     # No report, so nothing to edit, compare or download, and no scores under the hood.
-    assert not app.segmented_control
+    assert [control.key for control in app.segmented_control] == ["mode"]
     assert not app.data_editor
     assert not app.get("download_button")
     assert len(app.expander[-1].dataframe) == 1
@@ -605,15 +605,15 @@ def test_sample_from_a_larger_model_has_no_model_note(sample_copy: Path, model: 
 
 def compare_view() -> AppTest:
     app = run_app(sample=SAMPLE)
-    app.segmented_control[0].set_value("compare").run()
+    app.segmented_control(key="report_view").set_value("compare").run()
     return app
 
 
 def test_default_view_shows_only_the_final_report() -> None:
     app = run_app(sample=SAMPLE)
 
-    assert app.segmented_control[0].label == t("view.label")
-    assert app.segmented_control[0].value == "final"
+    assert app.segmented_control(key="report_view").label == t("view.label")
+    assert app.segmented_control(key="report_view").value == "final"
     assert t("compare.changes") not in [element.value for element in app.subheader]
     assert len(app.dataframe[0].value) == 5
 
@@ -638,10 +638,10 @@ def test_compare_view_shows_the_note_then_draft_beside_final() -> None:
 def test_draft_has_no_input_widgets() -> None:
     app = compare_view()
 
-    # The only inputs on the page are the sample picker, Analyze and the view switch.
+    # The only inputs on the page are the mode switch, sample picker, Analyze and view switch.
     assert len(app.selectbox) == 1
     assert len(app.button) == 1
-    assert len(app.segmented_control) == 1
+    assert [control.key for control in app.segmented_control] == ["mode", "report_view"]
     assert not app.text_input
     assert not app.text_area
     assert not app.number_input
@@ -679,7 +679,7 @@ def test_analyzing_again_restores_the_original_final_version() -> None:
 def test_switching_back_shows_the_final_report_again() -> None:
     app = compare_view()
 
-    app.segmented_control[0].set_value("final").run()
+    app.segmented_control(key="report_view").set_value("final").run()
 
     assert t("compare.draft") not in [element.value for element in app.header]
     assert len(app.dataframe[0].value) == 5
