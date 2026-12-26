@@ -8,13 +8,14 @@ Unknown fields are rejected, so LLM output can't carry extra data past validatio
 Derived values (labels, overall rating, risk score) are calculated in `scoring`, not stored.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    NonNegativeInt,
     StringConstraints,
     field_validator,
     model_validator,
@@ -212,3 +213,36 @@ class Sample(DomainModel):
         if badge is ReportSource.LIVE:
             raise ValueError("a sample is a stored run, so its badge can't be live")
         return badge
+
+
+class LiveRunInfo(DomainModel):
+    """How a Live run was made, shown under the hood so a reader can trace it.
+
+    `prompt_versions` maps each stage's prompt ID to its version, as in `RunInfo`.
+    `generate_ms` is None when stage 2 didn't run or didn't finish. The token counts cover
+    every model call of the run, repair calls included.
+    """
+
+    provider: Text
+    model: Text
+    prompt_versions: dict[Text, Text]
+    ran_at: datetime
+    diagnose_ms: NonNegativeInt
+    generate_ms: NonNegativeInt | None = None
+    input_tokens: NonNegativeInt
+    output_tokens: NonNegativeInt
+
+
+class LiveRun(DomainModel):
+    """A visitor's Live run: their scenario, the AI's diagnosis and, if one was written, its
+    report.
+
+    `report` is None for a project that needs no full report, and while stage 2 is still to
+    run or has failed. The engine decides which projects get a report (`triage`), so it
+    isn't checked again here. Kept only in the visitor's session.
+    """
+
+    scenario: Scenario
+    diagnosis: Diagnosis
+    report: Report | None = None
+    run: LiveRunInfo

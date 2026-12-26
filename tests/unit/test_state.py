@@ -1,10 +1,11 @@
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 import streamlit as st
 
 from troubleshooter.domain.codes import Dimension, EscalationLevel, HealthLabel, RaciCode
-from troubleshooter.domain.models import Report, Sample
+from troubleshooter.domain.models import LiveRun, Report, Sample
 from troubleshooter.domain.scoring import LABEL_SCORES, overall_label, overall_score
 from troubleshooter.ui import state
 from troubleshooter.ui.state import (
@@ -518,8 +519,8 @@ def test_rejected_edit_leaves_the_shown_report_unchanged() -> None:
 
 
 @pytest.mark.usefixtures("session")
-def test_saving_without_a_shown_sample_fails_clearly() -> None:
-    with pytest.raises(LookupError, match="no sample"):
+def test_saving_without_a_shown_report_fails_clearly() -> None:
+    with pytest.raises(LookupError, match="no report shown"):
         state.save_risk_edits([])
 
 
@@ -557,3 +558,98 @@ def test_drafts_are_never_edited(session: dict[str, Any]) -> None:
 
     shown = state.shown_sample()
     assert shown is not None and shown.draft == sample.draft
+
+
+# Live runs
+
+
+def make_live_run(with_report: bool = True) -> LiveRun:
+    return LiveRun.model_validate(
+        {
+            "scenario": {"project_type": "software_delivery", "text": "Our launch is slipping."},
+            "diagnosis": diagnosis_data(),
+            "report": original_report().model_dump() if with_report else None,
+            "run": {
+                "provider": "anthropic",
+                "model": "claude-haiku-5-5",
+                "prompt_versions": {"diagnose": "v1", "generate": "v1"},
+                "ran_at": datetime(2026, 12, 27, 9, 30, tzinfo=UTC),
+                "diagnose_ms": 8_000,
+                "generate_ms": 30_000 if with_report else None,
+                "input_tokens": 3_000,
+                "output_tokens": 9_000,
+            },
+        }
+    )
+
+
+@pytest.mark.usefixtures("session")
+def test_shown_report_of_a_live_run_is_the_ai_report_until_edited() -> None:
+    run = make_live_run()
+    state.show_live_run(run)
+
+    assert state.shown_live_run() == run
+    assert state.shown_sample() is None
+    assert state.shown_report() == run.report
+
+
+@pytest.mark.usefixtures("session")
+def test_live_run_without_a_report_has_nothing_to_edit() -> None:
+    state.show_live_run(make_live_run(with_report=False))
+
+    assert state.shown_report() is None
+    with pytest.raises(LookupError, match="no report shown"):
+        state.save_raci_edits([])
+
+
+@pytest.mark.usefixtures("session")
+def test_edits_on_a_live_report_are_marked_against_the_ai_report() -> None:
+    run = make_live_run()
+    state.show_live_run(run)
+
+    state.save_health_override(Dimension.QUALITY, HealthLabel.AT_RISK, None)
+
+    shown = state.shown_report()
+    assert shown is not None
+    assert shown.health.quality.human_adjusted
+    assert not shown.health.scope.human_adjusted
+
+
+@pytest.mark.usefixtures("session")
+def test_a_live_run_and_a_sample_replace_each_other_and_clear_edits() -> None:
+    state.show_sample(make_sample())
+    state.save_risk_edits([])
+    run = make_live_run()
+
+    state.show_live_run(run)
+    assert state.shown_sample() is None
+    assert state.shown_report() == run.report
+
+    state.save_raci_edits([])
+    sample = make_sample()
+    state.show_sample(sample)
+    assert state.shown_live_run() is None
+    assert state.shown_report() == sample.final
+
+
+@pytest.mark.usefixtures("session")
+def test_live_action_waits_until_finished() -> None:
+    assert state.pending_live_action() is None
+
+    state.request_live_action("analyze")
+    assert state.pending_live_action() == "analyze"
+
+    state.finish_live_action(None)
+    assert state.pending_live_action() is None
+    assert state.live_error() is None
+
+
+@pytest.mark.usefixtures("session")
+def test_failed_live_action_keeps_its_error_until_one_works() -> None:
+    state.request_live_action("analyze")
+    state.finish_live_action("timeout")
+    assert state.live_error() == "timeout"
+
+    state.request_live_action("retry")
+    state.finish_live_action(None)
+    assert state.live_error() is None

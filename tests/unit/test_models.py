@@ -13,6 +13,7 @@ from troubleshooter.domain.models import (
     SCENARIO_MAX_CHARS,
     Diagnosis,
     DimensionHealth,
+    LiveRunInfo,
     Report,
     Risk,
     Sample,
@@ -249,3 +250,27 @@ def test_covered_by_is_empty_or_one_entry_per_key_point(covered_by: list[str]) -
 def test_covered_by_with_the_wrong_length_is_rejected(covered_by: list[str]) -> None:
     with pytest.raises(ValidationError, match="one entry per key point"):
         Sample.model_validate(sample_with_coverage(covered_by))
+
+
+def live_run_info(**changes: object) -> dict[str, object]:
+    return {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "prompt_versions": {"diagnose": "v1"},
+        "ran_at": "2026-12-27T09:30:00Z",
+        "diagnose_ms": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+    } | changes
+
+
+def test_live_run_info_accepts_zero_and_no_stage_2_time() -> None:
+    info = LiveRunInfo.model_validate(live_run_info())
+
+    assert info.generate_ms is None
+
+
+@pytest.mark.parametrize("field", ["diagnose_ms", "generate_ms", "input_tokens", "output_tokens"])
+def test_live_run_info_rejects_negative_counts(field: str) -> None:
+    with pytest.raises(ValidationError):
+        LiveRunInfo.model_validate(live_run_info(**{field: -1}))

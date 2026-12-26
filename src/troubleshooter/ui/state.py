@@ -2,10 +2,13 @@
 
 Each visitor's report and key live in their own session, never in shared state.
 
-Edits are applied by pure functions, which take the sample's original final version and
-return a new report. An item is marked human-adjusted exactly when it differs from the same
-item in that original, so putting a value back removes the marker. Only the final version is
-ever edited; the AI draft stays as it was recorded.
+The visitor sees one result at a time: a sample or their own Live run. Showing one replaces
+the other and clears any edits.
+
+Edits are applied by pure functions, which take the original report and return a new one.
+The original is a sample's final version, or the AI's report for a Live run. An item is
+marked human-adjusted exactly when it differs from the same item in that original, so
+putting a value back removes the marker. A sample's AI draft is never edited.
 """
 
 import math
@@ -17,10 +20,15 @@ import streamlit as st
 from pydantic import ValidationError
 
 from troubleshooter.domain.codes import Dimension, EscalationLevel, HealthLabel
-from troubleshooter.domain.models import DimensionHealth, RaciRow, Report, Risk, Sample
+from troubleshooter.domain.models import DimensionHealth, LiveRun, RaciRow, Report, Risk, Sample
 from troubleshooter.domain.scoring import label_for, risk_score, score_for, suggested_escalation
 
 _SAMPLE_KEY = "shown_sample"
+_LIVE_KEY = "shown_live_run"
+# The error code of the last Live run attempt, kept so the message survives later reruns.
+_LIVE_ERROR_KEY = "live_error"
+# The Live action waiting to run: "analyze" or "retry". Set by a click, cleared when done.
+_PENDING_KEY = "pending_live_action"
 _EDITED_KEY = "edited_report"
 _EDIT_VERSION_KEY = "edit_version"
 # The widget key of the Live mode key field. Streamlit keeps its value in this session only.
@@ -237,8 +245,23 @@ def _field_of(error: ValidationError) -> str:
 def show_sample(sample: Sample) -> None:
     """Make this sample the report shown to the visitor, clearing any earlier edits."""
     st.session_state[_SAMPLE_KEY] = sample
+    st.session_state.pop(_LIVE_KEY, None)
     st.session_state.pop(_EDITED_KEY, None)
     _new_edit_version()
+
+
+def show_live_run(run: LiveRun) -> None:
+    """Make this Live run the result shown to the visitor, clearing any earlier edits."""
+    st.session_state[_LIVE_KEY] = run
+    st.session_state.pop(_SAMPLE_KEY, None)
+    st.session_state.pop(_EDITED_KEY, None)
+    _new_edit_version()
+
+
+def shown_live_run() -> LiveRun | None:
+    """Return the Live run shown to the visitor, or None if a sample or nothing is shown."""
+    run = st.session_state.get(_LIVE_KEY)
+    return run if isinstance(run, LiveRun) else None
 
 
 def shown_sample() -> Sample | None:
@@ -250,13 +273,21 @@ def shown_sample() -> Sample | None:
 def shown_report() -> Report | None:
     """Return the final version with the visitor's edits.
 
-    Returns None before the first Analyze, and for a sample whose project got no report.
+    Returns None before the first Analyze, and for a result with no full report.
     """
-    sample = shown_sample()
-    if sample is None:
+    original = _original_report()
+    if original is None:
         return None
     edited = st.session_state.get(_EDITED_KEY)
-    return edited if isinstance(edited, Report) else sample.final
+    return edited if isinstance(edited, Report) else original
+
+
+def _original_report() -> Report | None:
+    sample = shown_sample()
+    if sample is not None:
+        return sample.final
+    live = shown_live_run()
+    return live.report if live is not None else None
 
 
 def save_risk_edits(rows: Sequence[Mapping[str, Any]]) -> None:
@@ -278,11 +309,41 @@ def save_health_override(dimension: Dimension, label: HealthLabel, note: str | N
 
 
 def _editable() -> tuple[Report, Report]:
-    sample = shown_sample()
+    original = _original_report()
     current = shown_report()
-    if sample is None or sample.final is None or current is None:
-        raise LookupError("There is no sample report shown to edit")
-    return sample.final, current
+    if original is None or current is None:
+        raise LookupError("There is no report shown to edit")
+    return original, current
+
+
+def request_live_action(action: str) -> None:
+    """Ask for a Live action on the next run: "analyze" or "retry" (stage 2 only).
+
+    Called from a button's click handler. The next run draws the form disabled, then does
+    the work, so a click during the run can't interrupt it.
+    """
+    st.session_state[_PENDING_KEY] = action
+
+
+def pending_live_action() -> str | None:
+    """Return the Live action waiting to run, or None."""
+    action = st.session_state.get(_PENDING_KEY)
+    return action if isinstance(action, str) else None
+
+
+def finish_live_action(error: str | None) -> None:
+    """Mark the pending Live action done, keeping its error code, if any, for display."""
+    st.session_state.pop(_PENDING_KEY, None)
+    if error is None:
+        st.session_state.pop(_LIVE_ERROR_KEY, None)
+    else:
+        st.session_state[_LIVE_ERROR_KEY] = error
+
+
+def live_error() -> str | None:
+    """Return the error code of the last Live action, or None if it worked."""
+    error = st.session_state.get(_LIVE_ERROR_KEY)
+    return error if isinstance(error, str) else None
 
 
 def visitor_key() -> str:
