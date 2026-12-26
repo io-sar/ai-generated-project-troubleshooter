@@ -16,7 +16,7 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 ## Pipeline security
 - **Rule:** The workflow token is read-only by default. Third-party actions are pinned to a full commit SHA with a version comment, and Dependabot updates the pins. `pull_request_target` is never combined with a checkout of the pull request's code.
 - **Why:** A moved action tag can run someone else's code in your pipeline.
-- **Status:** The read-only token is Enforced. SHA pinning is Adopting for new actions; pinning the existing actions is planned for M6 ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
+- **Status:** The read-only token is Enforced. SHA pinning is Enforced for every action in CI, and Dependabot updates the pins ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
 
 ## Automated pipeline checks
 - **Rule:** Lint the workflows (actionlint), scan them for security issues (zizmor), and run the OpenSSF Scorecard on a schedule.

@@ -35,7 +35,7 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 ## Dependency hygiene
 - **Rule:** Pin dependencies with `uv.lock` and the exported `requirements.txt`. Scan for known vulnerabilities in CI, and automate update pull requests.
 - **Why:** Most code you ship is other people's code.
-- **Status:** Pinning is Enforced (`uv sync --locked`, the `requirements.txt` check). Vulnerability scanning and Dependabot are planned for M6 ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
+- **Status:** Pinning is Enforced (`uv sync --locked`, the `requirements.txt` check). Vulnerability scanning is Enforced: CI runs `uv audit` on every push and weekly. Dependabot opens weekly update pull requests for `uv` and GitHub Actions ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
 
 ## Threat modelling
 - **Rule:** Before Live mode handles visitor keys and free text, write a short threat model (STRIDE) covering key handling, prompt injection and the HTML export, and record the mitigations.
