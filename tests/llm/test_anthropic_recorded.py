@@ -1,4 +1,6 @@
-"""Replays real Claude responses, recorded by scripts/record_llm_fixtures.py on 2026-11-19.
+"""Replays real Claude responses, recorded by scripts/record_llm_fixtures.py.
+
+The model-call cases were recorded on 2026-11-19, the key check cases from 2026-12-27.
 
 These check the adapter against the provider's actual format, which the built responses in
 test_anthropic_client.py can only imitate. Never edit the fixture files by hand.
@@ -27,6 +29,10 @@ FAILURES = {
     "invalid-key": LLMErrorKind.INVALID_KEY,
     "unknown-model": LLMErrorKind.MODEL_UNAVAILABLE,
 }
+# Key check cases replay a model lookup, not a model call.
+KEY_CHECK_FAILURES = {
+    "key-check-invalid-key": LLMErrorKind.INVALID_KEY,
+}
 
 
 def load(case: str) -> dict[str, Any]:
@@ -34,8 +40,8 @@ def load(case: str) -> dict[str, Any]:
     return fixture
 
 
-def replay(case: str, schema: type[BaseModel]) -> dict[str, Any]:
-    """Send one call through the real SDK and adapter, answered by the recorded response."""
+def replaying_client(case: str) -> AnthropicClient:
+    """A real SDK and adapter, answered by the recorded response."""
     fixture = load(case)
     transport = httpx2.MockTransport(
         lambda request: httpx2.Response(fixture["status"], json=fixture["body"])
@@ -43,14 +49,19 @@ def replay(case: str, schema: type[BaseModel]) -> dict[str, Any]:
     sdk = anthropic.Anthropic(
         api_key="sk-ant-replay", max_retries=0, http_client=httpx2.Client(transport=transport)
     )
-    client = AnthropicClient(sdk, fixture["model"], "medium")
+    return AnthropicClient(sdk, fixture["model"], "medium")
+
+
+def replay(case: str, schema: type[BaseModel]) -> dict[str, Any]:
+    """Send one call through the real SDK and adapter, answered by the recorded response."""
+    client = replaying_client(case)
     return client.complete_structured("system", "user", schema.model_json_schema(), 16_000)
 
 
 def test_every_fixture_is_covered() -> None:
     recorded = {path.stem for path in FIXTURES.glob("*.json")}
 
-    assert recorded == set(SCHEMAS) | set(FAILURES)
+    assert recorded == set(SCHEMAS) | set(FAILURES) | set(KEY_CHECK_FAILURES)
 
 
 @pytest.mark.parametrize(("case", "schema"), SCHEMAS.items())
@@ -70,6 +81,14 @@ def test_recorded_answers_include_a_thinking_block_the_adapter_skips() -> None:
 def test_recorded_failure_maps_to_its_kind(case: str, kind: LLMErrorKind) -> None:
     with pytest.raises(LLMError) as caught:
         replay(case, Diagnosis)
+
+    assert caught.value.kind is kind
+
+
+@pytest.mark.parametrize(("case", "kind"), KEY_CHECK_FAILURES.items())
+def test_recorded_key_check_failure_maps_to_its_kind(case: str, kind: LLMErrorKind) -> None:
+    with pytest.raises(LLMError) as caught:
+        replaying_client(case).check_access()
 
     assert caught.value.kind is kind
 
