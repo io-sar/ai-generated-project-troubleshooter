@@ -8,6 +8,7 @@ import streamlit as st
 
 from troubleshooter import config
 from troubleshooter.domain.codes import ProjectType
+from troubleshooter.domain.models import SCENARIO_MAX_CHARS
 from troubleshooter.i18n import t
 from troubleshooter.ui import state
 
@@ -21,7 +22,7 @@ class LiveRequest:
         provider: Provider code, a key of `config.MODELS`.
         model: Model ID from that provider's curated list.
         project_type: The project type the visitor picked.
-        scenario: The visitor's text, at most `config.LIVE_MAX_CHARS` characters.
+        scenario: The visitor's text, at most `SCENARIO_MAX_CHARS` characters.
     """
 
     provider: str
@@ -79,7 +80,7 @@ def render_live_form(check_key: KeyChecker) -> LiveRequest:
     st.caption(t("live.key_help", url=config.API_KEY_PAGES[provider]))
     _render_key_check(provider, model, check_key)
     st.info(t("live.scenario_notice", provider=t(f"provider.{provider}")))
-    scenario = st.text_area(t("live.scenario_label"), max_chars=config.LIVE_MAX_CHARS)
+    scenario = st.text_area(t("live.scenario_label"), max_chars=SCENARIO_MAX_CHARS)
     return LiveRequest(provider, model, project_type, scenario)
 
 

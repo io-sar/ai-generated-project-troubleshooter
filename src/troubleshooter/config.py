@@ -55,10 +55,6 @@ LOG_LEVEL = "INFO"
 # Where a visitor creates an API key, for each provider in MODELS.
 API_KEY_PAGES = {"anthropic": "https://platform.claude.com/settings/keys"}
 
-# Hard limit on a visitor's scenario in Live mode (SPEC story 3). It keeps the prompt, and
-# so the visitor's cost, small.
-LIVE_MAX_CHARS = 4_000
-
 SAMPLES_DIR = Path(__file__).with_name("samples")
 PROMPTS_DIR = Path(__file__).with_name("prompts")
 # The prompt version each stage uses. A new version is a new file, so old runs stay traceable.

@@ -7,6 +7,7 @@ from streamlit.testing.v1 import AppTest
 
 from troubleshooter import config
 from troubleshooter.domain.codes import ProjectType
+from troubleshooter.domain.models import SCENARIO_MAX_CHARS
 from troubleshooter.i18n import t
 from troubleshooter.llm import factory
 from troubleshooter.llm.base import LLMClient, Provider
@@ -128,9 +129,9 @@ def test_each_notice_comes_just_before_the_field_it_is_about() -> None:
 def test_scenario_box_has_the_hard_limit_and_accepts_text_at_the_limit() -> None:
     app = live_mode()
     area = app.text_area[0]
-    at_limit = "x" * config.LIVE_MAX_CHARS
+    at_limit = "x" * SCENARIO_MAX_CHARS
 
-    assert area.proto.max_chars == config.LIVE_MAX_CHARS
+    assert area.proto.max_chars == SCENARIO_MAX_CHARS
     area.input(at_limit).run()
 
     assert not app.exception
@@ -140,11 +141,11 @@ def test_scenario_box_has_the_hard_limit_and_accepts_text_at_the_limit() -> None
 def test_scenario_over_the_limit_never_reaches_the_app_in_full() -> None:
     app = live_mode()
 
-    app.text_area[0].input("x" * (config.LIVE_MAX_CHARS + 1)).run()
+    app.text_area[0].input("x" * (SCENARIO_MAX_CHARS + 1)).run()
 
     # The browser stops typing at the limit, and Streamlit's server cuts anything longer.
     assert not app.exception
-    assert len(app.text_area[0].value or "") <= config.LIVE_MAX_CHARS
+    assert len(app.text_area[0].value or "") <= SCENARIO_MAX_CHARS
 
 
 def test_switching_back_to_samples_hides_the_form() -> None:
