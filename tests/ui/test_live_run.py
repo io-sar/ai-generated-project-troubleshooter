@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from troubleshooter import config
+from troubleshooter.domain.codes import ReportSection
 from troubleshooter.i18n import t
 from troubleshooter.llm import factory
 from troubleshooter.llm.base import LLMClient, Provider, Usage
@@ -42,9 +44,12 @@ class FakeProvider:
         self.replies: list[Reply] = []
         self.check_error: LLMErrorKind | None = None
         self.log: list[str] = []
+        self.models: list[str] = []
+        self.prompts: list[str] = []
 
     def create_client(self, provider: Provider, api_key: str, model: str) -> LLMClient:
         assert api_key == KEY
+        self.models.append(model)
         return FakeClient(self)
 
 
@@ -57,6 +62,7 @@ class FakeClient:
         self, system: str, user: str, schema: dict[str, Any], max_tokens: int
     ) -> dict[str, Any]:
         self.provider.log.append("call")
+        self.provider.prompts.append(user)
         reply = self.provider.replies.pop(0)
         if isinstance(reply, LLMError):
             raise reply
@@ -302,3 +308,143 @@ def test_every_input_is_disabled_while_a_run_is_in_progress(
     widgets = [*app.selectbox, *app.text_input, *app.text_area, *app.button]
     assert app.exception
     assert widgets and all(widget.disabled for widget in widgets)
+
+
+def test_retry_stays_on_the_model_the_run_started_with(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, LLMError(LLMErrorKind.TIMEOUT)]
+    app = analyze(live_app())
+    app.selectbox(key="live_model").set_value(config.MODELS["anthropic"].alternatives[0]).run()
+    fake.replies = [REPORT]
+
+    button(app, "live.retry_button").click().run()
+
+    assert not app.exception
+    assert fake.models[-1] == config.MODELS["anthropic"].default
+
+
+# Regeneration
+
+
+UPDATES = REPORT["stakeholder_updates"] | {"executive": "Short and *direct*."}
+
+
+def full_report(fake: FakeProvider) -> AppTest:
+    fake.replies = [DIAGNOSIS, REPORT]
+    app = analyze(live_app())
+    fake.log.clear()
+    fake.prompts.clear()
+    return app
+
+
+def feedback_box(app: AppTest, section: ReportSection) -> Any:
+    label = t("regenerate.label", section=t(f"report_section.{section}"))
+    return next(box for box in app.text_area if box.label == label)
+
+
+def regenerate(app: AppTest, section: ReportSection, feedback: str) -> AppTest:
+    feedback_box(app, section).input(feedback)
+    app.button(key=f"regenerate_{section}").click().run()
+    return app
+
+
+def outdated_warnings(app: AppTest) -> list[str]:
+    start = t("regenerate.outdated", sources="|", suggestion="").split("|")[0]
+    return [warning.value for warning in app.warning if warning.value.startswith(start)]
+
+
+def test_regeneration_shows_the_new_section_and_flags_nothing_for_updates(
+    fake: FakeProvider,
+) -> None:
+    app = full_report(fake)
+    fake.replies = [UPDATES]
+
+    regenerate(app, ReportSection.STAKEHOLDER_UPDATES, "Make the exec update shorter.")
+
+    assert not app.exception
+    assert not app.error
+    assert fake.log == ["call"], "one call, and the key isn't checked again"
+    assert "Make the exec update shorter." in fake.prompts[0]
+    assert "Short and *direct*." in [code.value for code in app.code]
+    assert REPORT["stakeholder_updates"]["customer"] in [code.value for code in app.code]
+    assert not outdated_warnings(app)
+    assert feedback_box(app, ReportSection.STAKEHOLDER_UPDATES).value == ""
+
+
+def test_regeneration_is_counted_under_the_hood(fake: FakeProvider) -> None:
+    app = full_report(fake)
+    fake.replies = [UPDATES]
+
+    regenerate(app, ReportSection.STAKEHOLDER_UPDATES, "Shorter.")
+
+    hood = [element.value for element in app.expander[-1].markdown]
+    tokens = t("hood.token_counts", input=3 * CALL_INPUT_TOKENS, output=3 * CALL_OUTPUT_TOKENS)
+    assert f"**{t('hood.tokens')}:** {tokens}" in hood
+    assert f"**{t('hood.regenerations')}:** 1" in hood
+    assert any("regenerate v1" in line for line in hood)
+
+
+def test_regenerated_plan_flags_related_sections_until_dismissed(fake: FakeProvider) -> None:
+    app = full_report(fake)
+    fake.replies = [REPORT["recovery_plan"]]
+
+    regenerate(app, ReportSection.RECOVERY_PLAN, "Fewer actions.")
+
+    assert len(outdated_warnings(app)) == 2
+    suggestion = t("regenerate.suggestion", sources=t("report_section.recovery_plan"))
+    assert all(suggestion in warning for warning in outdated_warnings(app))
+    app.button(key="dismiss_raci").click().run()
+    assert len(outdated_warnings(app)) == 1
+
+
+def test_human_adjusted_label_survives_regeneration(fake: FakeProvider) -> None:
+    app = full_report(fake)
+    note = next(box for box in app.text_input if box.key and "health_scope_note" in box.key)
+    note.input("Agreed with the sponsor.")
+    app.button(key="health_scope_apply").click().run()
+    dimensions = REPORT["health"]
+    fake.replies = [{name: {"score": 5, "rationale": "Rewritten."} for name in dimensions}]
+
+    regenerate(app, ReportSection.HEALTH, "Be stricter.")
+
+    captions = [caption.value for caption in app.caption]
+    assert captions.count(r"Rewritten\.") == len(dimensions) - 1
+    assert any("Agreed with the sponsor" in caption for caption in captions)
+
+
+@pytest.mark.parametrize("kind", list(LLMErrorKind))
+def test_failed_regeneration_keeps_the_report_and_the_feedback(
+    fake: FakeProvider, kind: LLMErrorKind
+) -> None:
+    app = full_report(fake)
+    before = [code.value for code in app.code]
+    fake.replies = [LLMError(kind)]
+
+    regenerate(app, ReportSection.STAKEHOLDER_UPDATES, "Shorter.")
+
+    assert not app.exception
+    assert [error.value for error in app.error] == [t(f"errors.llm.{kind}")]
+    assert [code.value for code in app.code] == before
+    assert feedback_box(app, ReportSection.STAKEHOLDER_UPDATES).value == "Shorter."
+
+    fake.replies = [UPDATES]
+    app.button(key="regenerate_stakeholder_updates").click().run()
+    assert not app.error
+    assert "Short and *direct*." in [code.value for code in app.code]
+
+
+def test_blank_feedback_makes_no_call_and_says_so(fake: FakeProvider) -> None:
+    app = full_report(fake)
+
+    regenerate(app, ReportSection.RISKS, "  ")
+
+    assert fake.log == []
+    assert t("regenerate.empty") in [warning.value for warning in app.warning]
+
+
+def test_regeneration_is_not_offered_on_a_sample(fake: FakeProvider) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=RUN_TIMEOUT_SECONDS).run()
+
+    button(app, "analyze.button").click().run()
+
+    assert app.get("download_button"), "a sample report is shown"
+    assert not app.text_area

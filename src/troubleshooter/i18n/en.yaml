@@ -90,6 +90,7 @@ live:
     The diagnosis is ready, but the full report couldn't be written. You can retry just
     the report; the diagnosis is kept.
   retry_button: Retry the report
+  step_regenerate: "Rewriting the {section}"
   scenario_label: Describe your project
   scenario_notice: >-
     Don't paste confidential information. Your text is sent to {provider} to write the
@@ -205,6 +206,7 @@ hood:
   latency_diagnose_only: "diagnosis {diagnose:.1f} s"
   tokens: Tokens
   token_counts: "{input:,} in, {output:,} out"
+  regenerations: Sections regenerated
   model: Model
   prompts: Prompt versions
   prompt_version: "{prompt} {version}"
@@ -295,6 +297,29 @@ badge:
     Recorded with {model}, the app's default and lowest-cost model, to keep the demo's
     running cost low. Larger models usually give stronger first drafts. The author's
     corrections and notes are shown with each sample.
+
+# Used inside sentences, so these start in lower case.
+report_section:
+  health: health dashboard
+  risks: risk register
+  recovery_plan: recovery plan
+  stakeholder_updates: stakeholder updates
+  decision_memo: decision memo
+  raci: RACI matrix
+
+regenerate:
+  title: "Regenerate the {section} with feedback"
+  label: "What should change in the {section}?"
+  help: >-
+    The AI rewrites this section only and keeps human-adjusted items as they are. Apply any
+    table edits first, or they will be lost.
+  button: Regenerate
+  empty: Say what should change, then click Regenerate.
+  outdated: >-
+    This section may be out of date, because it was written before the latest {sources}.
+    To update it, regenerate it with feedback such as: “{suggestion}”
+  suggestion: "Update this to match the latest {sources}."
+  dismiss: "Looks fine: keep the {section}"
 
 input_classification:
   troubled: Troubled project

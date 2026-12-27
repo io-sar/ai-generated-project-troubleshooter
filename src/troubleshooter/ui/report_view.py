@@ -17,6 +17,7 @@ from troubleshooter.domain.codes import (
     HealthLabel,
     InputClassification,
     RaciCode,
+    ReportSection,
     ReportSource,
 )
 from troubleshooter.domain.models import (
@@ -160,23 +161,38 @@ def render_comparison(sample: Sample, draft: Report, final: Report) -> None:
         render_report(final)
 
 
-def render_report(report: Report, *, editable: bool = False) -> None:
+def render_report(
+    report: Report,
+    *,
+    editable: bool = False,
+    after_section: Callable[[ReportSection], None] = lambda section: None,
+) -> None:
     """Show every report section, in reading order.
 
-    Pass `editable=True` only for the final version: the AI draft is never edited.
+    Args:
+        report: The report to show.
+        editable: True only for the final version: the AI draft is never edited.
+        after_section: Draws extra controls under each section, such as Live mode's
+            regenerate form.
     """
     render_health(report.health, editable=editable)
+    after_section(ReportSection.HEALTH)
     if editable:
         render_risk_editor(report.risks)
     else:
         render_risks(report.risks)
+    after_section(ReportSection.RISKS)
     render_recovery_plan(report)
+    after_section(ReportSection.RECOVERY_PLAN)
     render_stakeholder_updates(report.stakeholder_updates)
+    after_section(ReportSection.STAKEHOLDER_UPDATES)
     render_decision_memo(report.decision_memo)
+    after_section(ReportSection.DECISION_MEMO)
     if editable:
         render_raci_editor(report.raci)
     else:
         render_raci(report.raci)
+    after_section(ReportSection.RACI)
 
 
 def render_stakeholder_updates(updates: StakeholderUpdates) -> None:
@@ -382,6 +398,8 @@ def render_live_run_info(run: LiveRunInfo) -> None:
     st.markdown(f"**{t('hood.latency')}:** {latency}")
     tokens = t("hood.token_counts", input=run.input_tokens, output=run.output_tokens)
     st.markdown(f"**{t('hood.tokens')}:** {tokens}")
+    if run.regenerations:
+        st.markdown(f"**{t('hood.regenerations')}:** {run.regenerations}")
 
 
 def render_health(health: HealthScores, *, editable: bool = False) -> None:

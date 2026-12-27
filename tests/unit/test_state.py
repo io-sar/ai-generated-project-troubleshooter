@@ -4,14 +4,21 @@ from typing import Any
 import pytest
 import streamlit as st
 
-from troubleshooter.domain.codes import Dimension, EscalationLevel, HealthLabel, RaciCode
-from troubleshooter.domain.models import LiveRun, Report, Sample
+from troubleshooter.domain.codes import (
+    Dimension,
+    EscalationLevel,
+    HealthLabel,
+    RaciCode,
+    ReportSection,
+)
+from troubleshooter.domain.models import FEEDBACK_MAX_CHARS, LiveRun, Report, Sample
 from troubleshooter.domain.scoring import LABEL_SCORES, overall_label, overall_score
 from troubleshooter.ui import state
 from troubleshooter.ui.state import (
     EditRejected,
     RaciEdit,
     apply_raci_edits,
+    apply_regeneration,
     apply_risk_edits,
     override_health,
 )
@@ -653,3 +660,232 @@ def test_failed_live_action_keeps_its_error_until_one_works() -> None:
     state.request_live_action("retry")
     state.finish_live_action(None)
     assert state.live_error() is None
+
+
+# Regeneration
+
+
+def regenerated_report(**sections: Any) -> Report:
+    """What the engine returns: a report whose given sections are the AI's new version."""
+    return Report.model_validate(original_report().model_dump() | sections)
+
+
+def new_risk(risk_id: str, description: str) -> dict[str, Any]:
+    return risk_data() | {"id": risk_id, "description": description}
+
+
+def new_row(activity: str) -> dict[str, Any]:
+    return {"activity": activity, "assignments": [{"role": "PM", "code": "A"}]}
+
+
+def with_edited_first_risk(original: Report) -> Report:
+    rows = risk_rows(original)
+    rows[0]["mitigation"] = "Mine."
+    return apply_risk_edits(original, original, rows)
+
+
+def test_human_adjusted_risk_survives_and_the_others_are_replaced() -> None:
+    original = original_report()
+    current = with_edited_first_risk(original)
+    answer = regenerated_report(risks=[new_risk("R2", "New risk.")])
+
+    _, after = apply_regeneration(original, current, answer, ReportSection.RISKS)
+
+    assert after.risks[0] == current.risks[0]
+    assert [risk.description for risk in after.risks[1:]] == ["New risk."]
+    assert not after.risks[1].human_adjusted
+
+
+def test_new_risk_that_reuses_a_locked_id_gets_an_unused_one() -> None:
+    original = original_report()
+    answer = regenerated_report(risks=[new_risk("R1", "Other risk."), new_risk("R2", "Third.")])
+
+    _, after = apply_regeneration(
+        original, with_edited_first_risk(original), answer, ReportSection.RISKS
+    )
+
+    assert [(risk.id, risk.description) for risk in after.risks[1:]] == [
+        ("R3", "Other risk."),
+        ("R2", "Third."),
+    ]
+
+
+def test_repeated_ids_in_the_answer_are_made_unique() -> None:
+    original = original_report()
+    answer = regenerated_report(risks=[new_risk("R1", "A."), new_risk("R1", "B.")])
+
+    _, after = apply_regeneration(original, original, answer, ReportSection.RISKS)
+
+    assert [risk.id for risk in after.risks] == ["R1", "R2"]
+
+
+def test_locked_risk_repeated_by_the_ai_is_not_added_twice() -> None:
+    original = original_report()
+    current = with_edited_first_risk(original)
+    answer = regenerated_report(risks=[new_risk("R1", original.risks[0].description.upper())])
+
+    _, after = apply_regeneration(original, current, answer, ReportSection.RISKS)
+
+    assert after.risks == [current.risks[0]]
+
+
+def test_human_adjusted_raci_row_survives_and_is_not_added_twice() -> None:
+    original = original_report()
+    edited = RaciEdit("Vendor follow-up", {"PM": "R", "Vendor manager": "A"})
+    current = apply_raci_edits(original, original, [edited])
+    answer = regenerated_report(raci=[new_row("vendor  follow-up"), new_row("Freeze scope")])
+
+    _, after = apply_regeneration(original, current, answer, ReportSection.RACI)
+
+    assert after.raci[0] == current.raci[0]
+    assert [row.activity for row in after.raci] == ["Vendor follow-up", "Freeze scope"]
+
+
+def test_human_adjusted_health_label_and_note_survive() -> None:
+    original = original_report()
+    current = override_health(original, original, Dimension.SCOPE, HealthLabel.GOOD, "Agreed.")
+    health = {d.value: {"score": 10, "rationale": "New rationale."} for d in Dimension}
+
+    new_original, after = apply_regeneration(
+        original, current, regenerated_report(health=health), ReportSection.HEALTH
+    )
+
+    assert after.health.scope == current.health.scope
+    assert new_original.health.scope == original.health.scope
+    assert after.health.schedule.rationale == "New rationale."
+    assert not after.health.schedule.human_adjusted
+
+
+@pytest.mark.parametrize("section", list(ReportSection))
+def test_regeneration_changes_only_its_section(section: ReportSection) -> None:
+    original = original_report()
+    current = with_edited_first_risk(original)
+    data = original.model_dump()
+    data["stakeholder_updates"]["executive"] = "Short."
+
+    _, after = apply_regeneration(original, current, Report.model_validate(data), section)
+
+    for other in set(ReportSection) - {section}:
+        assert getattr(after, other.value) == getattr(current, other.value)
+
+
+def test_later_edits_mark_only_what_the_visitor_changed() -> None:
+    original = original_report()
+    answer = regenerated_report(risks=[new_risk("R2", "New risk."), new_risk("R5", "Newer.")])
+    new_original, after = apply_regeneration(
+        original, with_edited_first_risk(original), answer, ReportSection.RISKS
+    )
+    rows = risk_rows(after)
+    rows[2]["owner"] = "Me"
+
+    risks = apply_risk_edits(new_original, after, rows).risks
+
+    assert [risk.human_adjusted for risk in risks] == [True, False, True]
+
+
+def test_putting_the_ai_value_back_still_unmarks_a_kept_risk() -> None:
+    original = original_report()
+    answer = regenerated_report(risks=[new_risk("R2", "New risk.")])
+    new_original, after = apply_regeneration(
+        original, with_edited_first_risk(original), answer, ReportSection.RISKS
+    )
+    rows = risk_rows(after)
+    rows[0]["mitigation"] = original.risks[0].mitigation
+
+    assert not apply_risk_edits(new_original, after, rows).risks[0].human_adjusted
+
+
+def save_regenerated(section: ReportSection) -> None:
+    run = state.shown_live_run()
+    assert run is not None
+    info = run.run.model_copy(update={"regenerations": run.run.regenerations + 1})
+    state.save_regeneration(section, original_report(), info)
+
+
+@pytest.mark.usefixtures("session")
+def test_regeneration_flags_the_related_sections() -> None:
+    state.show_live_run(make_live_run())
+    key = state.editor_key("risks")
+
+    save_regenerated(ReportSection.RECOVERY_PLAN)
+
+    flagged = {section for section in ReportSection if state.outdated_by(section)}
+    assert flagged == {ReportSection.RACI, ReportSection.STAKEHOLDER_UPDATES}
+    assert state.outdated_by(ReportSection.RACI) == (ReportSection.RECOVERY_PLAN,)
+    run = state.shown_live_run()
+    assert run is not None and run.run.regenerations == 1
+    assert state.editor_key("risks") != key
+
+
+@pytest.mark.usefixtures("session")
+def test_flags_add_up_and_clear_when_the_section_is_regenerated_or_dismissed() -> None:
+    state.show_live_run(make_live_run())
+    for section in (ReportSection.RISKS, ReportSection.RECOVERY_PLAN, ReportSection.RISKS):
+        save_regenerated(section)
+
+    # The risks changed last, so they are listed last, once.
+    assert state.outdated_by(ReportSection.STAKEHOLDER_UPDATES) == (
+        ReportSection.RECOVERY_PLAN,
+        ReportSection.RISKS,
+    )
+    save_regenerated(ReportSection.STAKEHOLDER_UPDATES)
+    assert state.outdated_by(ReportSection.STAKEHOLDER_UPDATES) == ()
+
+    assert state.outdated_by(ReportSection.HEALTH)
+    state.dismiss_outdated(ReportSection.HEALTH)
+    assert state.outdated_by(ReportSection.HEALTH) == ()
+    assert state.outdated_by(ReportSection.RACI), "other flags stay"
+
+
+@pytest.mark.usefixtures("session")
+def test_showing_another_result_clears_flags_and_requests(session: dict[str, Any]) -> None:
+    state.show_live_run(make_live_run())
+    save_regenerated(ReportSection.RISKS)
+    session["box"] = "Shorter."
+    state.request_regeneration(ReportSection.RISKS, "box")
+
+    state.show_sample(make_sample())
+
+    assert not any(state.outdated_by(section) for section in ReportSection)
+    assert state.regeneration_request() is None
+
+
+@pytest.mark.usefixtures("session")
+def test_a_sample_cannot_be_regenerated() -> None:
+    state.show_sample(make_sample())
+
+    with pytest.raises(LookupError, match="Only a Live report"):
+        state.save_regeneration(ReportSection.RISKS, original_report(), make_live_run().run)
+
+
+@pytest.mark.parametrize("blank", [None, "", "  \n "])
+def test_blank_feedback_asks_for_nothing(session: dict[str, Any], blank: str | None) -> None:
+    session["box"] = blank
+
+    state.request_regeneration(ReportSection.RACI, "box")
+
+    assert state.pending_live_action() is None
+    assert state.regeneration_request() is None
+
+
+def test_feedback_is_trimmed_and_capped(session: dict[str, Any]) -> None:
+    session["box"] = "  " + "x" * (FEEDBACK_MAX_CHARS + 1)
+
+    state.request_regeneration(ReportSection.RACI, "box")
+
+    asked = state.regeneration_request()
+    assert asked is not None and asked.feedback == "x" * FEEDBACK_MAX_CHARS
+    assert state.pending_live_action() == state.REGENERATE
+
+
+def test_feedback_is_kept_after_a_failure_and_dropped_after_success(
+    session: dict[str, Any],
+) -> None:
+    session["box"] = "Shorter."
+    state.request_regeneration(ReportSection.RACI, "box")
+
+    state.finish_live_action("timeout")
+    assert state.regeneration_request() is not None
+
+    state.finish_live_action(None)
+    assert state.regeneration_request() is None

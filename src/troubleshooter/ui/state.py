@@ -9,6 +9,9 @@ Edits are applied by pure functions, which take the original report and return a
 The original is a sample's final version, or the AI's report for a Live run. An item is
 marked human-adjusted exactly when it differs from the same item in that original, so
 putting a value back removes the marker. A sample's AI draft is never edited.
+
+Regenerating a section of a Live report replaces that section in both the shown report and
+the original, so the AI's new text isn't marked as the visitor's. Human-adjusted items stay.
 """
 
 import math
@@ -19,16 +22,31 @@ from typing import Any
 import streamlit as st
 from pydantic import ValidationError
 
-from troubleshooter.domain.codes import Dimension, EscalationLevel, HealthLabel
-from troubleshooter.domain.models import DimensionHealth, LiveRun, RaciRow, Report, Risk, Sample
+from troubleshooter.domain.codes import Dimension, EscalationLevel, HealthLabel, ReportSection
+from troubleshooter.domain.models import (
+    FEEDBACK_MAX_CHARS,
+    DimensionHealth,
+    LiveRun,
+    LiveRunInfo,
+    RaciRow,
+    Report,
+    Risk,
+    Sample,
+)
 from troubleshooter.domain.scoring import label_for, risk_score, score_for, suggested_escalation
+from troubleshooter.domain.sections import related_sections
 
 _SAMPLE_KEY = "shown_sample"
 _LIVE_KEY = "shown_live_run"
 # The error code of the last Live run attempt, kept so the message survives later reruns.
 _LIVE_ERROR_KEY = "live_error"
-# The Live action waiting to run: "analyze" or "retry". Set by a click, cleared when done.
+# The Live action waiting to run, one of the three below. Set by a click, cleared when done.
 _PENDING_KEY = "pending_live_action"
+ANALYZE = "analyze"
+RETRY = "retry"  # stage 2 only
+REGENERATE = "regenerate"  # one section; see `regeneration_request`
+_REGENERATION_KEY = "regeneration_request"
+_OUTDATED_KEY = "outdated_sections"
 _EDITED_KEY = "edited_report"
 _EDIT_VERSION_KEY = "edit_version"
 # The widget key of the Live mode key field. Streamlit keeps its value in this session only.
@@ -79,6 +97,14 @@ class RaciEdit:
 
     activity: str | None
     codes: Mapping[str, str | None]
+
+
+@dataclass(frozen=True)
+class RegenerationRequest:
+    """The section a visitor asked to have written again, and their feedback on it."""
+
+    section: ReportSection
+    feedback: str
 
 
 # Pure edits
@@ -160,6 +186,98 @@ def override_health(
         updated = ai.model_copy(update={"score": score, "human_adjusted": True, "note": note})
     health = current.health.model_copy(update={dimension.value: updated})
     return current.model_copy(update={"health": health})
+
+
+def apply_regeneration(
+    original: Report, current: Report, regenerated: Report, section: ReportSection
+) -> tuple[Report, Report]:
+    """Take one section from `regenerated`, keeping every human-adjusted item unchanged.
+
+    Args:
+        original: the report that decides which items count as human-adjusted.
+        current: the report with the visitor's edits.
+        regenerated: a report whose `section` is the AI's new version.
+        section: the only section that changes.
+
+    Returns:
+        The new original and the new current report. In the new original, a human-adjusted
+        item keeps its earlier AI version, so putting that value back still removes the
+        marker. In both, kept rows come first.
+    """
+    if section is ReportSection.HEALTH:
+        return _regenerated_health(original, current, regenerated)
+    if section is ReportSection.RISKS:
+        return _regenerated_risks(original, current, regenerated)
+    if section is ReportSection.RACI:
+        return _regenerated_raci(original, current, regenerated)
+    update = {section.value: getattr(regenerated, section.value)}
+    return original.model_copy(update=update), current.model_copy(update=update)
+
+
+def _regenerated_health(
+    original: Report, current: Report, regenerated: Report
+) -> tuple[Report, Report]:
+    fresh = {
+        dimension.value: getattr(regenerated.health, dimension.value)
+        for dimension in Dimension
+        if not getattr(current.health, dimension.value).human_adjusted
+    }
+    return (
+        original.model_copy(update={"health": original.health.model_copy(update=fresh)}),
+        current.model_copy(update={"health": current.health.model_copy(update=fresh)}),
+    )
+
+
+def _regenerated_risks(
+    original: Report, current: Report, regenerated: Report
+) -> tuple[Report, Report]:
+    locked = [risk for risk in current.risks if risk.human_adjusted]
+    locked_ids = {risk.id for risk in locked}
+    earlier = [risk for risk in original.risks if risk.id in locked_ids]
+    # The AI is told to leave locked risks out. If it repeats one anyway, drop the repeat.
+    repeats = {(risk.id, _same_text(risk.description)) for risk in [*locked, *earlier]}
+    answered = [
+        risk for risk in regenerated.risks if (risk.id, _same_text(risk.description)) not in repeats
+    ]
+    fresh = _with_unused_ids(answered, locked_ids)
+    return (
+        original.model_copy(update={"risks": [*earlier, *fresh]}),
+        current.model_copy(update={"risks": [*locked, *fresh]}),
+    )
+
+
+def _with_unused_ids(risks: Sequence[Risk], taken: set[str]) -> list[Risk]:
+    """Return the risks, giving a new ID to each one whose ID is already used."""
+    used = set(taken)
+    reserved = used | {risk.id for risk in risks}
+    free = (f"{NEW_RISK_ID_PREFIX}{n}" for n in range(1, len(risks) + len(reserved) + 1))
+    unused = (risk_id for risk_id in free if risk_id not in reserved)
+    result = []
+    for risk in risks:
+        if risk.id in used:
+            risk = risk.model_copy(update={"id": next(unused)})
+        used.add(risk.id)
+        result.append(risk)
+    return result
+
+
+def _regenerated_raci(
+    original: Report, current: Report, regenerated: Report
+) -> tuple[Report, Report]:
+    locked = [row for row in current.raci if row.human_adjusted]
+    names = {_same_text(row.activity) for row in locked}
+    # RACI rows have no ID, so an activity is the same one when its name is.
+    earlier = [row for row in original.raci if _same_text(row.activity) in names]
+    fresh = [row for row in regenerated.raci if _same_text(row.activity) not in names]
+    return (
+        original.model_copy(update={"raci": [*earlier, *fresh]}),
+        current.model_copy(update={"raci": [*locked, *fresh]}),
+    )
+
+
+def _same_text(text: str) -> str:
+    """Return `text` in a form that ignores case and spacing, for comparing."""
+    return " ".join(text.split()).casefold()
 
 
 def _is_blank(value: Any) -> bool:
@@ -246,15 +364,20 @@ def show_sample(sample: Sample) -> None:
     """Make this sample the report shown to the visitor, clearing any earlier edits."""
     st.session_state[_SAMPLE_KEY] = sample
     st.session_state.pop(_LIVE_KEY, None)
-    st.session_state.pop(_EDITED_KEY, None)
-    _new_edit_version()
+    _clear_changes()
 
 
 def show_live_run(run: LiveRun) -> None:
     """Make this Live run the result shown to the visitor, clearing any earlier edits."""
     st.session_state[_LIVE_KEY] = run
     st.session_state.pop(_SAMPLE_KEY, None)
-    st.session_state.pop(_EDITED_KEY, None)
+    _clear_changes()
+
+
+def _clear_changes() -> None:
+    """Forget everything the visitor did to the result shown before."""
+    for key in (_EDITED_KEY, _OUTDATED_KEY, _REGENERATION_KEY):
+        st.session_state.pop(key, None)
     _new_edit_version()
 
 
@@ -308,6 +431,46 @@ def save_health_override(dimension: Dimension, label: HealthLabel, note: str | N
     _save(override_health(original, current, dimension, label, note))
 
 
+def save_regeneration(section: ReportSection, regenerated: Report, info: LiveRunInfo) -> None:
+    """Show the AI's new version of a section, and flag the sections it may have outdated.
+
+    Args:
+        section: The section that was written again.
+        regenerated: A report whose `section` is the new version. See `apply_regeneration`.
+        info: The run's details, with this regeneration counted in.
+    """
+    run = shown_live_run()
+    if run is None:
+        raise LookupError("Only a Live report can be regenerated")
+    original, current = _editable()
+    original, current = apply_regeneration(original, current, regenerated, section)
+    st.session_state[_LIVE_KEY] = run.model_copy(update={"report": original, "run": info})
+    _save(current)
+    flags = _outdated()
+    flags.pop(section, None)
+    for related in related_sections(section):
+        earlier = tuple(source for source in flags.get(related, ()) if source is not section)
+        flags[related] = (*earlier, section)
+    st.session_state[_OUTDATED_KEY] = flags
+
+
+def outdated_by(section: ReportSection) -> tuple[ReportSection, ...]:
+    """Return the regenerated sections that `section` may no longer match, oldest first."""
+    return _outdated().get(section, ())
+
+
+def dismiss_outdated(section: ReportSection) -> None:
+    """Clear the section's flag, because the visitor says it still fits."""
+    flags = _outdated()
+    flags.pop(section, None)
+    st.session_state[_OUTDATED_KEY] = flags
+
+
+def _outdated() -> dict[ReportSection, tuple[ReportSection, ...]]:
+    """A copy of the flags: each flagged section with the sections that changed since."""
+    return dict(st.session_state.get(_OUTDATED_KEY, {}))
+
+
 def _editable() -> tuple[Report, Report]:
     original = _original_report()
     current = shown_report()
@@ -317,12 +480,35 @@ def _editable() -> tuple[Report, Report]:
 
 
 def request_live_action(action: str) -> None:
-    """Ask for a Live action on the next run: "analyze" or "retry" (stage 2 only).
+    """Ask for a Live action on the next run: `ANALYZE` or `RETRY`.
 
     Called from a button's click handler. The next run draws the form disabled, then does
     the work, so a click during the run can't interrupt it.
     """
     st.session_state[_PENDING_KEY] = action
+
+
+def request_regeneration(section: ReportSection, feedback_key: str) -> None:
+    """Ask for `section` to be written again on the next run. Blank feedback asks nothing.
+
+    Args:
+        section: The section to write again.
+        feedback_key: The widget key of the feedback box. The text is read here because a
+            click handler runs before the page has the new value.
+    """
+    feedback = str(st.session_state.get(feedback_key) or "").strip()[:FEEDBACK_MAX_CHARS]
+    if feedback:
+        st.session_state[_REGENERATION_KEY] = RegenerationRequest(section, feedback)
+        request_live_action(REGENERATE)
+
+
+def regeneration_request() -> RegenerationRequest | None:
+    """Return the regeneration that is waiting or has failed, or None.
+
+    A failed one is kept so the visitor's feedback can be shown again.
+    """
+    request = st.session_state.get(_REGENERATION_KEY)
+    return request if isinstance(request, RegenerationRequest) else None
 
 
 def pending_live_action() -> str | None:
@@ -336,6 +522,7 @@ def finish_live_action(error: str | None) -> None:
     st.session_state.pop(_PENDING_KEY, None)
     if error is None:
         st.session_state.pop(_LIVE_ERROR_KEY, None)
+        st.session_state.pop(_REGENERATION_KEY, None)
     else:
         st.session_state[_LIVE_ERROR_KEY] = error
 

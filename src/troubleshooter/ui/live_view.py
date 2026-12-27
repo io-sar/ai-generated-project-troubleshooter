@@ -1,10 +1,14 @@
-"""Shows a visitor's Live run: an error, the kept diagnosis with a retry, or the report."""
+"""Shows a visitor's Live run: an error, the kept diagnosis with a retry, or the report.
+
+Under each section of a Live report, the visitor can have it written again with feedback.
+"""
 
 from datetime import UTC, datetime
 
 import streamlit as st
 
-from troubleshooter.domain.models import LiveRun
+from troubleshooter.domain.codes import ReportSection
+from troubleshooter.domain.models import FEEDBACK_MAX_CHARS, LiveRun
 from troubleshooter.domain.triage import needs_report
 from troubleshooter.i18n import t
 from troubleshooter.ui import state
@@ -47,12 +51,51 @@ def render_live_result(run: LiveRun | None, error: str | None) -> None:
             st.button(
                 t("live.retry_button"),
                 on_click=state.request_live_action,
-                args=("retry",),
+                args=(state.RETRY,),
             )
         render_under_the_hood(None, run.diagnosis, run.run)
         return
     # Edits are kept only in this session, never on disk, so say so before any editor.
     st.warning(t("edit.refresh_warning"))
-    render_report(report, editable=True)
+    render_report(report, editable=True, after_section=render_regeneration)
     render_downloads(live_export(run, report, datetime.now(UTC)), file_stem=LIVE_FILE_STEM)
     render_under_the_hood(report, run.diagnosis, run.run)
+
+
+def render_regeneration(section: ReportSection) -> None:
+    """Show the section's "may be out of date" flag, if any, and its feedback form."""
+    name = t(f"report_section.{section}")
+    sources = ", ".join(t(f"report_section.{source}") for source in state.outdated_by(section))
+    if sources:
+        suggestion = t("regenerate.suggestion", sources=sources)
+        st.warning(t("regenerate.outdated", sources=sources, suggestion=suggestion))
+        st.button(
+            t("regenerate.dismiss", section=name),
+            on_click=state.dismiss_outdated,
+            args=(section,),
+            key=f"dismiss_{section}",
+        )
+    asked = state.regeneration_request()
+    # Only a failed request is still here when the report is drawn, so offer its text again.
+    failed = asked is not None and asked.section is section
+    feedback_key = state.editor_key(f"feedback_{section}")
+    with (
+        st.expander(t("regenerate.title", section=name), expanded=failed),
+        st.form(f"regenerate_{section}_form", border=False),
+    ):
+        st.caption(t("regenerate.help"))
+        st.text_area(
+            t("regenerate.label", section=name),
+            value=asked.feedback if asked is not None and failed else "",
+            max_chars=FEEDBACK_MAX_CHARS,
+            key=feedback_key,
+        )
+        clicked = st.form_submit_button(
+            t("regenerate.button"),
+            on_click=state.request_regeneration,
+            args=(section, feedback_key),
+            key=f"regenerate_{section}",
+        )
+        if clicked:
+            # A click with feedback starts a run, so the report is only drawn without any.
+            st.warning(t("regenerate.empty"))

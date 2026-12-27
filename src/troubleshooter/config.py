@@ -45,6 +45,7 @@ LLM_EFFORT: Final = "medium"
 # Thinking tokens count toward max_tokens, so these leave room beyond the answer itself.
 DIAGNOSE_MAX_TOKENS = 8_000
 GENERATE_MAX_TOKENS = 16_000
+REGENERATE_MAX_TOKENS = 8_000
 # A repair call lists at most this many validation errors, so its prompt stays small.
 REPAIR_MAX_ERRORS = 20
 
@@ -58,7 +59,7 @@ API_KEY_PAGES = {"anthropic": "https://platform.claude.com/settings/keys"}
 SAMPLES_DIR = Path(__file__).with_name("samples")
 PROMPTS_DIR = Path(__file__).with_name("prompts")
 # The prompt version each stage uses. A new version is a new file, so old runs stay traceable.
-PROMPT_VERSIONS = {"diagnose": "v1", "generate": "v1", "repair": "v1"}
+PROMPT_VERSIONS = {"diagnose": "v1", "generate": "v1", "repair": "v1", "regenerate": "v1"}
 
 # The only address where the author runs the app. The key notice names it, so visitors can
 # check it against the address bar before entering a key (threat T1).

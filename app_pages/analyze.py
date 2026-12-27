@@ -15,14 +15,15 @@ from streamlit.elements.lib.mutable_status_container import StatusContainer
 
 import troubleshooter
 from troubleshooter import config
-from troubleshooter.domain.models import LiveRun, LiveRunInfo, Sample, Scenario
+from troubleshooter.domain.models import LiveRun, LiveRunInfo, Report, Sample, Scenario
 from troubleshooter.domain.triage import needs_report
+from troubleshooter.engines.base import SectionRegenerator
 from troubleshooter.engines.llm_engine import LLMEngine, Prompts
 from troubleshooter.engines.prompts import load_prompts
 from troubleshooter.engines.sample_engine import SampleFormatError, list_sample_ids, load_sample
 from troubleshooter.i18n import t
 from troubleshooter.llm import factory
-from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.llm.base import LLMClient, Provider, Usage
 from troubleshooter.llm.errors import LLMError
 from troubleshooter.ui import state
 from troubleshooter.ui.live_form import LiveRequest, render_live_form
@@ -70,23 +71,29 @@ def run_live_action(action: str, request: LiveRequest) -> None:
     """Do the pending Live action, then rerun so the form is enabled again.
 
     "analyze" checks the key if needed, diagnoses the scenario and, for a troubled project,
-    writes the report. "retry" writes the report for the diagnosis already shown. The
-    diagnosis is shown as soon as it exists, so it is kept if stage 2 fails.
+    writes the report. "retry" writes the report for the diagnosis already shown, and
+    "regenerate" writes one section of the report again. The diagnosis is shown as soon as
+    it exists, so it is kept if stage 2 fails.
     """
-    client = factory.create_client(
-        Provider(request.provider), state.visitor_key().strip(), request.model
+    kept = None if action == state.ANALYZE else state.shown_live_run()
+    # A run stays on the model it started with, so "Under the hood" names the right one even
+    # if the visitor has since picked another in the form.
+    provider, model = (
+        (request.provider, request.model) if kept is None else (kept.run.provider, kept.run.model)
     )
+    client = factory.create_client(Provider(provider), state.visitor_key().strip(), model)
     prompts = load_prompts()
     engine = LLMEngine(client, prompts)
     error: str | None = None
     try:
         with st.status(t("live.running")) as status:
-            ensure_key_checked(client, request.model, status)
-            run = state.shown_live_run()
-            if action == "analyze" or run is None:
-                run = diagnose(engine, client, prompts, request, status)
-            if needs_report(run.diagnosis):
-                write_report(engine, client, run, status)
+            ensure_key_checked(client, model, status)
+            if action == state.REGENERATE:
+                regenerate_section(engine, client, prompts, status)
+            else:
+                run = kept or diagnose(engine, client, prompts, request, status)
+                if needs_report(run.diagnosis):
+                    write_report(engine, client, run, status)
             status.update(label=t("live.done"), state="complete")
     except LLMError as failure:
         error = failure.kind.value
@@ -146,18 +153,49 @@ def write_report(
     started = time.monotonic()
     report = engine.generate(run.scenario, run.diagnosis)
     after = client.usage()
-    info = run.run.model_copy(
-        update={
-            "generate_ms": elapsed_ms(started),
-            "input_tokens": run.run.input_tokens + after.input_tokens - before.input_tokens,
-            "output_tokens": run.run.output_tokens + after.output_tokens - before.output_tokens,
-        }
+    info = add_tokens(run.run, before, after).model_copy(
+        update={"generate_ms": elapsed_ms(started)}
     )
     state.show_live_run(run.model_copy(update={"report": report, "run": info}))
 
 
+def regenerate_section(
+    regenerator: SectionRegenerator, client: LLMClient, prompts: Prompts, status: StatusContainer
+) -> None:
+    """Write the requested section again with the visitor's feedback, and show the result."""
+    run, report, asked = regeneration_input()
+    status.write(t("live.step_regenerate", section=t(f"report_section.{asked.section}")))
+    before = client.usage()
+    regenerated = regenerator.regenerate(
+        run.scenario, run.diagnosis, report, asked.section, asked.feedback
+    )
+    versions = run.run.prompt_versions | {prompts.regenerate.id: prompts.regenerate.version}
+    info = add_tokens(run.run, before, client.usage()).model_copy(
+        update={"prompt_versions": versions, "regenerations": run.run.regenerations + 1}
+    )
+    state.save_regeneration(asked.section, regenerated, info)
+
+
+def regeneration_input() -> tuple[LiveRun, Report, state.RegenerationRequest]:
+    """Return the run, its report with the visitor's edits, and what they asked for."""
+    run, report, asked = state.shown_live_run(), state.shown_report(), state.regeneration_request()
+    if run is None or report is None or asked is None:
+        raise LookupError("There is no Live report section to regenerate")
+    return run, report, asked
+
+
+def add_tokens(info: LiveRunInfo, before: Usage, after: Usage) -> LiveRunInfo:
+    """Return the run's details with the tokens used between two readings added."""
+    return info.model_copy(
+        update={
+            "input_tokens": info.input_tokens + after.input_tokens - before.input_tokens,
+            "output_tokens": info.output_tokens + after.output_tokens - before.output_tokens,
+        }
+    )
+
+
 def prompt_versions(prompts: Prompts) -> dict[str, str]:
-    return {p.id: p.version for p in (prompts.diagnose, prompts.generate, prompts.repair)}
+    return {prompt.id: prompt.version for prompt in prompts.pipeline}
 
 
 def elapsed_ms(started: float) -> int:

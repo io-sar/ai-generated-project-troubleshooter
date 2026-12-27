@@ -31,6 +31,7 @@ from troubleshooter.domain.codes import (
 )
 
 SCENARIO_MAX_CHARS = 4000
+FEEDBACK_MAX_CHARS = 500
 SCORE_MIN, SCORE_MAX = 0, 100
 RATING_MIN, RATING_MAX = 1, 5
 
@@ -153,6 +154,16 @@ class RaciRow(DomainModel):
     human_adjusted: HumanAdjusted = False
 
 
+# Structured output needs an object at the top, so these wrap the two sections that are lists
+# when one of them is regenerated on its own.
+class RiskRegister(DomainModel):
+    risks: list[Risk]
+
+
+class RaciMatrix(DomainModel):
+    raci: list[RaciRow]
+
+
 class Report(DomainModel):
     health: HealthScores
     risks: list[Risk]
@@ -220,7 +231,8 @@ class LiveRunInfo(DomainModel):
 
     `prompt_versions` maps each stage's prompt ID to its version, as in `RunInfo`.
     `generate_ms` is None when stage 2 didn't run or didn't finish. The token counts cover
-    every model call of the run, repair calls included.
+    every model call of the run, repair calls and regenerated sections included.
+    `regenerations` counts the sections written again with the visitor's feedback.
     """
 
     provider: Text
@@ -231,6 +243,7 @@ class LiveRunInfo(DomainModel):
     generate_ms: NonNegativeInt | None = None
     input_tokens: NonNegativeInt
     output_tokens: NonNegativeInt
+    regenerations: NonNegativeInt = 0
 
 
 class LiveRun(DomainModel):

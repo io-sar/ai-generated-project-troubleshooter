@@ -98,7 +98,7 @@ def render_live_form(check_key: KeyChecker, *, busy: bool) -> LiveRequest:
         type="primary",
         disabled=busy or not ready,
         on_click=state.request_live_action,
-        args=("analyze",),
+        args=(state.ANALYZE,),
     )
     return LiveRequest(provider, model, project_type, scenario)
 

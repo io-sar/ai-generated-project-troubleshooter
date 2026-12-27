@@ -183,7 +183,7 @@ def test_full_pipeline_keeps_key_and_scenario_out_of_logs_and_errors(
     client = factory.create_client(
         Provider.ANTHROPIC, CANARY_KEY, config.MODELS["anthropic"].default
     )
-    prompts = Prompts(*(Prompt(name, "v1", name) for name in ("diagnose", "generate", "repair")))
+    prompts = Prompts(*(Prompt(name, "v1", name) for name in config.PROMPT_VERSIONS))
     scenario = Scenario(project_type=ProjectType.PRODUCT_LAUNCH, text=CANARY_SCENARIO)
 
     with pytest.raises(LLMError) as caught:

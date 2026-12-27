@@ -5,7 +5,7 @@ import pytest
 
 from troubleshooter import config
 from troubleshooter.domain import scoring
-from troubleshooter.domain.codes import EscalationLevel, ProjectType
+from troubleshooter.domain.codes import EscalationLevel, ProjectType, ReportSection
 from troubleshooter.domain.models import Scenario
 from troubleshooter.engines.llm_engine import LLMEngine
 from troubleshooter.engines.prompts import (
@@ -32,14 +32,14 @@ def write_prompt(root: Path, prompt_id: str, version: str, body: str, header: st
 def test_loads_each_stage_at_its_configured_version() -> None:
     prompts = load_prompts()
 
-    loaded = {p.id: p.version for p in (prompts.diagnose, prompts.generate, prompts.repair)}
+    loaded = {p.id: p.version for p in (*prompts.pipeline, prompts.regenerate)}
     assert loaded == config.PROMPT_VERSIONS
 
 
 def test_headers_are_stripped_and_every_placeholder_is_filled() -> None:
     prompts = load_prompts()
 
-    for prompt in (prompts.diagnose, prompts.generate, prompts.repair):
+    for prompt in (*prompts.pipeline, prompts.regenerate):
         assert not prompt.text.startswith("---")
         assert "written_for" not in prompt.text
         assert "{{" not in prompt.text
@@ -52,12 +52,19 @@ def test_headers_are_stripped_and_every_placeholder_is_filled() -> None:
         ("diagnose", ["<scenario>"]),
         ("generate", ["<scenario>", "<diagnosis>"]),
         ("repair", ["<previous_answer>", "<validation_errors>"]),
+        ("regenerate", ["<scenario>", "<diagnosis>", "<current_report>", "<feedback>"]),
     ],
 )
 def test_each_prompt_names_the_delimiters_the_engine_sends(stage: str, tags: list[str]) -> None:
     text = getattr(load_prompts(), stage).text
 
     assert all(tag in text for tag in tags)
+
+
+def test_regenerate_prompt_has_rules_for_every_section() -> None:
+    text = load_prompts().regenerate.text
+
+    assert all(f"- `{section}`: " in text for section in ReportSection)
 
 
 def test_every_prompt_file_has_a_header_matching_its_name() -> None:
