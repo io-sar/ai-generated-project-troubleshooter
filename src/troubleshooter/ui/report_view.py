@@ -15,6 +15,7 @@ from troubleshooter.domain.codes import (
     Dimension,
     EscalationLevel,
     HealthLabel,
+    InputClassification,
     RaciCode,
     ReportSource,
 )
@@ -118,16 +119,26 @@ def render_changes(sample: Sample) -> None:
     st.markdown(sample.changes)
 
 
-def render_short_result(diagnosis: Diagnosis) -> None:
+def render_short_result(diagnosis: Diagnosis, message: str | None = None) -> None:
     """Show the short result for a project that got no full report, such as a healthy one.
 
     The diagnosis's summary and things to watch are the whole result. A sample adds the
     author's note after it, with `render_changes`.
+
+    Args:
+        diagnosis: The stage 1 diagnosis to show.
+        message: Catalog text shown under the heading, such as what to do next.
     """
     st.subheader(t(f"input_classification.{diagnosis.classification}"), anchor=False)
+    if message is not None:
+        st.info(message)
     st.markdown(plain(diagnosis.summary))
-    if diagnosis.things_to_watch:
-        st.markdown(f"**{t('short.things_to_watch')}**")
+    # Text that isn't about a project has nothing to watch, whatever the model listed.
+    off_topic = diagnosis.classification is InputClassification.OFF_TOPIC
+    if diagnosis.things_to_watch and not off_topic:
+        too_thin = diagnosis.classification is InputClassification.TOO_THIN
+        title = t("short.helpful_details" if too_thin else "short.things_to_watch")
+        st.markdown(f"**{title}**")
         st.markdown("\n".join(f"- {plain(item)}" for item in diagnosis.things_to_watch))
 
 

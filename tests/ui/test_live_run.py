@@ -219,15 +219,72 @@ def test_retry_repeats_only_stage_2(fake: FakeProvider) -> None:
     assert f"**{t('hood.tokens')}:** {tokens}" in hood
 
 
-def test_a_project_that_needs_no_report_skips_stage_2(fake: FakeProvider) -> None:
-    fake.replies = [DIAGNOSIS | {"classification": "healthy"}]
+def short_reply(classification: str) -> dict[str, Any]:
+    return DIAGNOSIS | {
+        "classification": classification,
+        "summary": "Short *summary*.",
+        "things_to_watch": ["Vendor *SLA* review"],
+    }
+
+
+def short_messages(app: AppTest) -> list[str]:
+    """Return the short-result messages shown; the form's own notices are info boxes too."""
+    messages = {t(f"short.message.{code}") for code in ("healthy", "too_thin", "off_topic")}
+    return [info.value for info in app.info if info.value in messages]
+
+
+@pytest.mark.parametrize(
+    ("classification", "list_title"),
+    [
+        ("healthy", "short.things_to_watch"),
+        ("too_thin", "short.helpful_details"),
+        ("off_topic", None),
+    ],
+)
+def test_input_that_needs_no_report_gets_its_own_short_result(
+    fake: FakeProvider, classification: str, list_title: str | None
+) -> None:
+    fake.replies = [short_reply(classification)]
 
     app = analyze(live_app())
 
     assert not app.exception
-    assert fake.log == ["check", "call"]
-    assert t("input_classification.healthy") in [s.value for s in app.subheader]
+    assert fake.log == ["check", "call"], "stage 2 must not be called"
+    assert t(f"input_classification.{classification}") in [s.value for s in app.subheader]
+    assert short_messages(app) == [t(f"short.message.{classification}")]
+    text = markdown_text(app)
+    # Model text is escaped, so its Markdown shows as typed.
+    assert r"Short \*summary\*\." in text
+    titles = {f"**{t(key)}**" for key in ("short.things_to_watch", "short.helpful_details")}
+    expected = {f"**{t(list_title)}**"} if list_title else set()
+    assert titles & set(text) == expected
+    assert any("SLA" in line for line in text) == (list_title is not None)
     assert t("live.report_missing") not in [warning.value for warning in app.warning]
+    assert not app.get("download_button")
+    assert not app.data_editor
+
+
+def test_a_missing_report_for_a_troubled_project_shows_no_short_result_message(
+    fake: FakeProvider,
+) -> None:
+    fake.replies = [DIAGNOSIS, LLMError(LLMErrorKind.TIMEOUT)]
+
+    app = analyze(live_app())
+
+    assert not short_messages(app)
+    assert t("live.report_missing") in [warning.value for warning in app.warning]
+
+
+def test_adding_detail_after_a_short_result_gives_the_full_report(fake: FakeProvider) -> None:
+    fake.replies = [short_reply("too_thin")]
+    app = analyze(live_app())
+    fake.replies = [DIAGNOSIS, REPORT]
+
+    analyze(app)
+
+    assert not app.exception
+    assert not short_messages(app)
+    assert len(app.get("download_button")) == 2
 
 
 def test_every_input_is_disabled_while_a_run_is_in_progress(

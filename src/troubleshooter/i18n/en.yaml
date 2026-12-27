@@ -221,6 +221,17 @@ hood:
 
 short:
   things_to_watch: Things to watch
+  helpful_details: Details that would help
+  message:
+    healthy: >-
+      No material problems found, so there's no recovery pack. Here is a short summary and
+      what to keep an eye on.
+    too_thin: >-
+      There isn't enough detail for a reliable report. Add facts such as dates, budget,
+      scope changes, quality problems and how stakeholders feel, then click Analyze again.
+    off_topic: >-
+      This doesn't look like a project. Describe a real or made-up project: its goal, its
+      timeline and what is going wrong, then click Analyze again.
 
 errors:
   sample_not_found: That sample doesn't exist. Pick one from the list below.

@@ -37,8 +37,11 @@ def render_live_result(run: LiveRun | None, error: str | None) -> None:
     render_live_header(run)
     report = state.shown_report()
     if report is None:
-        render_short_result(run.diagnosis)
-        if needs_report(run.diagnosis):
+        if not needs_report(run.diagnosis):
+            message = t(f"short.message.{run.diagnosis.classification}")
+            render_short_result(run.diagnosis, message)
+        else:
+            render_short_result(run.diagnosis)
             # Stage 2 failed after the diagnosis was made; the diagnosis is kept.
             st.warning(t("live.report_missing"))
             st.button(
