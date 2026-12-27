@@ -5,7 +5,12 @@ import pytest
 
 from troubleshooter import config
 from troubleshooter.domain import scoring
-from troubleshooter.domain.codes import EscalationLevel, ProjectType, ReportSection
+from troubleshooter.domain.codes import (
+    EscalationLevel,
+    InputClassification,
+    ProjectType,
+    ReportSection,
+)
 from troubleshooter.domain.models import Scenario
 from troubleshooter.engines.llm_engine import LLMEngine
 from troubleshooter.engines.prompts import (
@@ -59,6 +64,19 @@ def test_each_prompt_names_the_delimiters_the_engine_sends(stage: str, tags: lis
     text = getattr(load_prompts(), stage).text
 
     assert all(tag in text for tag in tags)
+
+
+def test_diagnose_prompt_defines_every_classification() -> None:
+    text = load_prompts().diagnose.text
+
+    assert all(f"- `{code}`: " in text for code in InputClassification)
+
+
+def test_diagnose_prompt_keeps_handled_events_apart_from_trouble() -> None:
+    # v1 lacked this, and called a healthy project troubled in 6 of 10 runs.
+    text = " ".join(load_prompts().diagnose.text.split())
+
+    assert "Normal project events that are handled don't make a project troubled" in text
 
 
 def test_regenerate_prompt_has_rules_for_every_section() -> None:

@@ -146,6 +146,7 @@ def test_full_run_records_its_details_under_the_hood(fake: FakeProvider) -> None
     tokens = t("hood.token_counts", input=2 * CALL_INPUT_TOKENS, output=2 * CALL_OUTPUT_TOKENS)
     assert f"**{t('hood.tokens')}:** {tokens}" in hood
     assert any(line.startswith(f"**{t('hood.latency')}:** diagnosis ") for line in hood)
+    assert any(f"diagnose {config.PROMPT_VERSIONS['diagnose']}" in line for line in hood)
 
 
 def test_the_key_never_appears_on_the_page(fake: FakeProvider) -> None:
