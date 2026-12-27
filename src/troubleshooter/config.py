@@ -32,6 +32,8 @@ MODELS = {
     ),
 }
 
+DEFAULT_MODELS = {provider: choice.default for provider, choice in MODELS.items()}
+
 # Passed to the SDK explicitly, so an ANTHROPIC_BASE_URL variable on the host can never send
 # a visitor's key anywhere else.
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
