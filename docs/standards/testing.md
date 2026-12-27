@@ -43,7 +43,7 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 ## Security tests in the pipeline
 - **Rule:** Run static security analysis and dependency vulnerability scanning on every pull request.
 - **Why:** Finds known vulnerability patterns early and automatically.
-- **Status:** Static analysis is enforced (ruff's `S` rules, gitleaks). Dependency scanning is planned for M6 ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
+- **Status:** Enforced: static analysis (ruff's `S` rules, gitleaks) and dependency scanning (`uv audit` in CI, M6, [#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
 
 ## Smoke tests after deploy
 - **Rule:** Run the manual smoke and timing checks in the roadmap before each release.

@@ -11,7 +11,7 @@ A public web app that assesses a troubled project and produces a recovery pack: 
 - Edit the risk register and the RACI, or override a health rating. The overall rating recalculates, and every change is marked as human-adjusted.
 - Copy a stakeholder update, or download the report as Markdown or as HTML ready to print.
 
-Each sample is a real recorded AI run, which I then reviewed and corrected. Live mode, where you analyze your own project with your own Claude API key, comes next (see the [roadmap](ROADMAP.md)).
+Each sample is a real recorded AI run, which I then reviewed and corrected. In Live mode, you analyze your own project with your own Claude API key.
 
 ## How this project is managed
 This project is run with the same delivery methods the app teaches, and the records are public:

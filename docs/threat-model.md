@@ -61,7 +61,7 @@ The app has no accounts, stores nothing, and changes nothing outside the visitor
 ### Denial of service
 | # | Threat | Mitigation | Enforced by |
 |---|---|---|---|
-| T11 | **A visitor runs up cost or ties up the app** with very long text or many runs. | Runs use the visitor's own key, so the cost is theirs, not the author's. Scenario text is capped at 4,000 characters, each stage has a fixed `max_tokens` in `config.py`, and Analyze is disabled during a run. Rate limiting is out of scope for a free demo: if the shared app is overloaded, Streamlit Cloud restarts it and no data is lost, because none is stored. | [tests/unit/test_models.py](../tests/unit/test_models.py) (scenario length), `max_tokens` in [config.py](../src/troubleshooter/config.py). Analyze lock: planned in M6 |
+| T11 | **A visitor runs up cost or ties up the app** with very long text or many runs. | Runs use the visitor's own key, so the cost is theirs, not the author's. Scenario text is capped at 4,000 characters, each stage has a fixed `max_tokens` in `config.py`, and Analyze is disabled during a run. Rate limiting is out of scope for a free demo: if the shared app is overloaded, Streamlit Cloud restarts it and no data is lost, because none is stored. | [tests/unit/test_models.py](../tests/unit/test_models.py) (scenario length), `max_tokens` in [config.py](../src/troubleshooter/config.py). Analyze lock: [tests/ui/test_live_run.py](../tests/ui/test_live_run.py) |
 
 ### Elevation of privilege
 | # | Threat | Mitigation | Enforced by |
