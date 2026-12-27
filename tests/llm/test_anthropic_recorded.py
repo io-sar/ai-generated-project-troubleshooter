@@ -30,8 +30,10 @@ FAILURES = {
     "unknown-model": LLMErrorKind.MODEL_UNAVAILABLE,
 }
 # Key check cases replay a model lookup, not a model call.
+KEY_CHECK_SUCCESS = "key-check-success"
 KEY_CHECK_FAILURES = {
     "key-check-invalid-key": LLMErrorKind.INVALID_KEY,
+    "key-check-unknown-model": LLMErrorKind.MODEL_UNAVAILABLE,
 }
 
 
@@ -61,7 +63,8 @@ def replay(case: str, schema: type[BaseModel]) -> dict[str, Any]:
 def test_every_fixture_is_covered() -> None:
     recorded = {path.stem for path in FIXTURES.glob("*.json")}
 
-    assert recorded == set(SCHEMAS) | set(FAILURES) | set(KEY_CHECK_FAILURES)
+    key_checks = {KEY_CHECK_SUCCESS, *KEY_CHECK_FAILURES}
+    assert recorded == set(SCHEMAS) | set(FAILURES) | key_checks
 
 
 @pytest.mark.parametrize(("case", "schema"), SCHEMAS.items())
@@ -83,6 +86,10 @@ def test_recorded_failure_maps_to_its_kind(case: str, kind: LLMErrorKind) -> Non
         replay(case, Diagnosis)
 
     assert caught.value.kind is kind
+
+
+def test_recorded_key_check_success_raises_nothing() -> None:
+    replaying_client(KEY_CHECK_SUCCESS).check_access()
 
 
 @pytest.mark.parametrize(("case", "kind"), KEY_CHECK_FAILURES.items())
