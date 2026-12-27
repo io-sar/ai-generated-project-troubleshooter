@@ -76,6 +76,7 @@ live:
   key_help: >-
     A Claude Pro or Max subscription doesn't include an API key. API use is set up and
     billed separately: [create a key]({url}).
+  needs_key: Enter your API key above first.
   check_button: Check key
   checking: Checking your key…
   check_ok: Your key works with this model. Checking it cost nothing.

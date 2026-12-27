@@ -4,6 +4,7 @@ Under each section of a Live report, the visitor can have it written again with 
 """
 
 from datetime import UTC, datetime
+from typing import TypedDict
 
 import streamlit as st
 
@@ -52,6 +53,7 @@ def render_live_result(run: LiveRun | None, error: str | None) -> None:
                 t("live.retry_button"),
                 on_click=state.request_live_action,
                 args=(state.RETRY,),
+                **_needs_key(),
             )
         render_under_the_hood(None, run.diagnosis, run.run)
         return
@@ -60,6 +62,21 @@ def render_live_result(run: LiveRun | None, error: str | None) -> None:
     render_report(report, editable=True, after_section=render_regeneration)
     render_downloads(live_export(run, report, datetime.now(UTC)), file_stem=LIVE_FILE_STEM)
     render_under_the_hood(report, run.diagnosis, run.run)
+
+
+class _KeyGate(TypedDict):
+    disabled: bool
+    help: str | None
+
+
+def _needs_key() -> _KeyGate:
+    """Button options that switch it off, and say why, while the key field is empty.
+
+    The field empties when the visitor clears it or goes to the samples and back, while
+    their report is still shown.
+    """
+    missing = not state.visitor_key().strip()
+    return {"disabled": missing, "help": t("live.needs_key") if missing else None}
 
 
 def render_regeneration(section: ReportSection) -> None:
@@ -95,6 +112,7 @@ def render_regeneration(section: ReportSection) -> None:
             on_click=state.request_regeneration,
             args=(section, feedback_key),
             key=f"regenerate_{section}",
+            **_needs_key(),
         )
         if clicked:
             # A click with feedback starts a run, so the report is only drawn without any.

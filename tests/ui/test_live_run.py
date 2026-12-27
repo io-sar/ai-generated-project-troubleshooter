@@ -448,3 +448,38 @@ def test_regeneration_is_not_offered_on_a_sample(fake: FakeProvider) -> None:
 
     assert app.get("download_button"), "a sample report is shown"
     assert not app.text_area
+
+
+# An emptied key field
+
+
+def test_regenerate_is_off_without_a_key_and_back_on_with_one(fake: FakeProvider) -> None:
+    app = full_report(fake)
+
+    app.text_input[0].input("").run()
+    buttons = [app.button(key=f"regenerate_{section}") for section in ReportSection]
+    assert all(b.disabled and b.help == t("live.needs_key") for b in buttons)
+
+    app.text_input[0].input(KEY).run()
+    assert not any(app.button(key=f"regenerate_{section}").disabled for section in ReportSection)
+
+
+def test_retry_is_off_without_a_key(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, LLMError(LLMErrorKind.TIMEOUT)]
+    app = analyze(live_app())
+
+    app.text_input[0].input("").run()
+
+    assert not app.exception
+    assert button(app, "live.retry_button").disabled
+
+
+def test_report_survives_a_visit_to_the_samples_without_a_crash(fake: FakeProvider) -> None:
+    app = full_report(fake)
+
+    app.segmented_control(key="mode").set_value("demo").run()
+    app.segmented_control(key="mode").set_value("live").run()
+
+    assert not app.exception
+    has_key = bool(app.text_input[0].value)
+    assert app.button(key="regenerate_risks").disabled is not has_key

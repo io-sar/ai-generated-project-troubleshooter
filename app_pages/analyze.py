@@ -81,12 +81,13 @@ def run_live_action(action: str, request: LiveRequest) -> None:
     provider, model = (
         (request.provider, request.model) if kept is None else (kept.run.provider, kept.run.model)
     )
-    client = factory.create_client(Provider(provider), state.visitor_key().strip(), model)
     prompts = load_prompts()
-    engine = LLMEngine(client, prompts)
     error: str | None = None
     try:
         with st.status(t("live.running")) as status:
+            # Inside the try, because building the client refuses another provider's key.
+            client = factory.create_client(Provider(provider), state.visitor_key().strip(), model)
+            engine = LLMEngine(client, prompts)
             ensure_key_checked(client, model, status)
             if action == state.REGENERATE:
                 regenerate_section(engine, client, prompts, status)

@@ -3,8 +3,8 @@
 Each case goes through the real factory and adapter. Only the network is replaced, by a
 mock transport, so the key travels the same path a visitor's key does.
 
-Covered so far: the factory, the Anthropic adapter (the only provider in v1, ADR 0006) and
-the two-stage engine. Session dumps (M6) join this file when they exist.
+This file covers the factory, the Anthropic adapter (the only provider in v1, ADR 0006) and
+the two-stage engine. `test_canary_live.py` covers the Live mode screens and session.
 """
 
 import logging

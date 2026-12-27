@@ -264,7 +264,8 @@ def render_raci_editor(raci: list[RaciRow]) -> None:
     if applied:
         _apply_edits(
             lambda: state.save_raci_edits(raci_edits_from_grid(edited, roles)),
-            lambda field: t("raci.activity") if field == "activity" else field,
+            # Any other field is a role name, which is report text.
+            lambda field: t("raci.activity") if field == "activity" else plain(field),
         )
 
 
