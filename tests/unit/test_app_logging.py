@@ -5,7 +5,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from troubleshooter import config
-from troubleshooter.app_logging import PROJECT_LOGGER, configure_app_logging
+from troubleshooter.app_logging import PROJECT_LOGGER, configure_app_logging, log_unexpected
 from troubleshooter.llm.logs import SDK_LOGGERS
 
 APP = Path(__file__).parents[2] / "streamlit_app.py"
@@ -89,4 +89,18 @@ def test_a_live_scenario_is_not_logged(
 
     assert not app.exception
     assert CANARY_SCENARIO not in capsys.readouterr().out
+    assert CANARY_SCENARIO not in caplog.text
+
+
+@pytest.mark.expects_app_error
+def test_an_unexpected_error_is_logged_without_its_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    try:
+        raise ValueError(CANARY_SCENARIO)
+    except ValueError as error:
+        log_unexpected("Key check", error)
+
+    (line,) = caplog.messages
+    assert line.startswith("Key check failed: ValueError at test_app_logging.py:test_an_unexpected")
     assert CANARY_SCENARIO not in caplog.text

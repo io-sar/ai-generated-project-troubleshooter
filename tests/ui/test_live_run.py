@@ -314,6 +314,7 @@ def test_every_input_is_disabled_while_a_run_is_in_progress(
     assert widgets and all(widget.disabled for widget in widgets)
 
 
+@pytest.mark.expects_app_error
 def test_an_unexpected_error_shows_a_message_and_enables_the_form_again(
     fake: FakeProvider, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -335,6 +336,7 @@ def test_an_unexpected_error_shows_a_message_and_enables_the_form_again(
     assert len(app.get("download_button")) == 2
 
 
+@pytest.mark.expects_app_error
 def test_an_unexpected_error_in_stage_2_keeps_the_diagnosis(fake: FakeProvider) -> None:
     fake.replies = [DIAGNOSIS, ValueError("bug")]
 
@@ -345,6 +347,7 @@ def test_an_unexpected_error_in_stage_2_keeps_the_diagnosis(fake: FakeProvider) 
     assert not button(app, "live.retry_button").disabled
 
 
+@pytest.mark.expects_app_error
 def test_an_unexpected_error_in_a_regeneration_keeps_the_report_and_the_feedback(
     fake: FakeProvider,
 ) -> None:

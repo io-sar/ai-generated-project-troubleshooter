@@ -79,8 +79,8 @@ live:
     never stored or logged, and you can [check the code]({repo_url}). Use a temporary key
     with a low spending limit, and delete it when you're done.
   key_help: >-
-    A Claude Pro or Max subscription doesn't include an API key. API use is set up and
-    billed separately: [create a key]({url}).
+    Press Enter after typing your key. A Claude Pro or Max subscription doesn't include an
+    API key. API use is set up and billed separately: [create a key]({url}).
   needs_key: Enter your API key above first.
   check_button: Check key
   checking: Checking your key…
@@ -253,6 +253,7 @@ short:
 
 errors:
   sample_not_found: That sample doesn't exist. Pick one from the list below.
+  unexpected: Something went wrong in the app. Please try again.
   no_samples: The samples can't be loaded right now. Please try again later.
   llm:
     invalid_key: >-

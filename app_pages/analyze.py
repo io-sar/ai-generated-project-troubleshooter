@@ -8,7 +8,6 @@ may not import `llm`. Errors cross back to `ui` as their codes only.
 
 import logging
 import time
-import traceback
 from datetime import UTC, datetime
 
 import streamlit as st
@@ -16,6 +15,7 @@ from streamlit.elements.lib.mutable_status_container import StatusContainer
 
 import troubleshooter
 from troubleshooter import config
+from troubleshooter.app_logging import log_unexpected
 from troubleshooter.domain.models import LiveRun, LiveRunInfo, Report, Sample, Scenario
 from troubleshooter.domain.triage import needs_report
 from troubleshooter.engines.base import SectionRegenerator
@@ -65,6 +65,9 @@ def check_key(provider: str, model: str) -> str:
         factory.create_client(Provider(provider), state.visitor_key().strip(), model).check_access()
     except LLMError as error:
         return error.kind.value
+    except Exception as error:
+        log_unexpected("Key check", error)
+        return state.UNEXPECTED_ERROR
     return state.KEY_CHECK_OK
 
 
@@ -105,18 +108,10 @@ def run_live_action(action: str, request: LiveRequest) -> None:
     except LLMError as failure:
         error = failure.kind.value
     except Exception as failure:
-        log_unexpected(action, failure)
+        log_unexpected(f"Live action {action}", failure)
         error = state.UNEXPECTED_ERROR
     state.finish_live_action(error)
     st.rerun()
-
-
-def log_unexpected(action: str, error: Exception) -> None:
-    """Log a bug's type and call path, but not its message, which can hold visitor text."""
-    path = " > ".join(
-        f"{frame.name}:{frame.lineno}" for frame in traceback.extract_tb(error.__traceback__)
-    )
-    logger.error("Live action %s failed: %s at %s", action, type(error).__name__, path)
 
 
 def ensure_key_checked(client: LLMClient, model: str, status: StatusContainer) -> None:
