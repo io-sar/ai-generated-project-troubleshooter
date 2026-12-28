@@ -1,5 +1,7 @@
 import json
 import shutil
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,7 @@ SAMPLE_TITLE = "Permits portal growing past its budget"
 # The first run that draws a table imports pandas and pyarrow, which can pass
 # AppTest's 3-second default on a cold or slow CI machine. Later runs take under 1 s.
 RUN_TIMEOUT_SECONDS = 15
+EXPORTED_AT = datetime(2026, 11, 12, 14, 5, tzinfo=UTC)
 
 
 def run_app(sample: str | None = None) -> AppTest:
@@ -375,7 +378,7 @@ def test_healthy_sample_shows_the_short_result(sample_copy: Path) -> None:
     assert f"- {escape_markdown('Vendor *SLA* review')}" in markdown_text(app)
     assert t("compare.changes") in [element.value for element in app.subheader]
     # No report, so nothing to edit, compare or download, and no scores under the hood.
-    assert [control.key for control in app.segmented_control] == ["mode"]
+    assert [control.key for control in app.segmented_control] == ["language", "mode"]
     assert not app.data_editor
     assert not app.get("download_button")
     assert len(app.expander[-1].dataframe) == 1
@@ -641,7 +644,7 @@ def test_draft_has_no_input_widgets() -> None:
     # The only inputs on the page are the mode switch, sample picker, Analyze and view switch.
     assert len(app.selectbox) == 1
     assert len(app.button) == 1
-    assert [control.key for control in app.segmented_control] == ["mode", "report_view"]
+    assert [control.key for control in app.segmented_control] == ["language", "mode", "report_view"]
     assert not app.text_input
     assert not app.text_area
     assert not app.number_input
@@ -760,11 +763,12 @@ def exported(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The Markdown each run offers for download, newest last.
 
     AppTest can't read a download's contents, so this wraps the app's renderer instead.
+    Every file gets the same date, so two of them differ only if the report does.
     """
     outputs: list[str] = []
 
     def spy(data: ExportInput) -> str:
-        outputs.append(render_markdown(data))
+        outputs.append(render_markdown(replace(data, generated_at=EXPORTED_AT)))
         return outputs[-1]
 
     monkeypatch.setattr(report_view, "render_markdown", spy)

@@ -581,6 +581,7 @@ def make_live_run(with_report: bool = True) -> LiveRun:
                 "model": "claude-haiku-5-5",
                 "prompt_versions": {"diagnose": "v1", "generate": "v1"},
                 "ran_at": datetime(2026, 12, 27, 9, 30, tzinfo=UTC),
+                "language": "en",
                 "diagnose_ms": 8_000,
                 "generate_ms": 30_000 if with_report else None,
                 "input_tokens": 3_000,

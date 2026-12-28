@@ -1,6 +1,6 @@
 [project]
 name = "ai-project-troubleshooter"
-version = "1.0.0.dev6"
+version = "1.0.0.dev7"
 description = "Assesses a troubled project and produces a recovery pack."
 readme = "README.md"
 license = "MIT"
@@ -141,3 +141,4 @@ forbidden_modules = ["troubleshooter.llm"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers"]
+markers = ["expects_app_error: the test causes an unexpected error in the app on purpose"]

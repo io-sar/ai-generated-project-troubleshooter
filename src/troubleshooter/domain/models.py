@@ -233,10 +233,12 @@ class LiveRunInfo(DomainModel):
     `generate_ms` is None when stage 2 didn't run or didn't finish. The token counts cover
     every model call of the run, repair calls and regenerated sections included.
     `regenerations` counts the sections written again with the visitor's feedback.
+    `language` is the code of the language the analysis is written in, such as "en".
     """
 
     provider: Text
     model: Text
+    language: Text
     prompt_versions: dict[Text, Text]
     ran_at: datetime
     diagnose_ms: NonNegativeInt

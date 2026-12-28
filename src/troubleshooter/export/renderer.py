@@ -17,7 +17,7 @@ from troubleshooter.domain.models import DimensionHealth, HealthScores, Report, 
 from troubleshooter.domain.raci import codes_by_role, roles_in_order, rows_without_one_accountable
 from troubleshooter.domain.scoring import label_for, overall_label, risk_score
 from troubleshooter.export.markdown import escape_markdown
-from troubleshooter.i18n import t
+from troubleshooter.i18n import Language, t, using_language
 
 _TEMPLATES = Path(__file__).with_name("templates")
 
@@ -37,6 +37,8 @@ class ExportInput:
     source: ReportSource
     scenario: Scenario
     generated_at: datetime
+    # The language the report is written in. The whole file uses it, whatever the UI shows.
+    language: Language
     # The "What I changed" note, for reports that have one.
     changes: TrustedMarkdown | None = None
     # Where the report covers each key point, in key point order; empty if not given.
@@ -52,7 +54,8 @@ def render_markdown(data: ExportInput) -> str:
     Returns:
         Markdown text in which every value is escaped, except a trusted note.
     """
-    return _MARKDOWN_ENV.get_template("report.md.j2").render(_context(data))
+    with using_language(data.language):
+        return _MARKDOWN_ENV.get_template("report.md.j2").render(_context(data))
 
 
 def render_html(data: ExportInput) -> str:
@@ -64,7 +67,8 @@ def render_html(data: ExportInput) -> str:
     Returns:
         An HTML document in which every value is HTML-escaped.
     """
-    return _HTML_ENV.get_template("report.html.j2").render(_context(data))
+    with using_language(data.language):
+        return _HTML_ENV.get_template("report.html.j2").render(_context(data))
 
 
 def _escape_markdown_value(value: Any) -> str:
@@ -116,6 +120,7 @@ def _context(data: ExportInput) -> dict[str, Any]:
     broken = set(rows_without_one_accountable(report.raci))
     roles = roles_in_order(report.raci)
     return {
+        "language": data.language.value,
         "title": data.title,
         "source": data.source,
         "scenario": data.scenario,

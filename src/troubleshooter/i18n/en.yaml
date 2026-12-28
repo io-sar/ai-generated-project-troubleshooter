@@ -6,6 +6,11 @@ app:
   title: AI Project Troubleshooter
   version: Version {version}
 
+language:
+  label: Language
+  en: English
+  el: Ελληνικά
+
 nav:
   analyze: Analyze
   how_built: How this was built
@@ -74,8 +79,8 @@ live:
     never stored or logged, and you can [check the code]({repo_url}). Use a temporary key
     with a low spending limit, and delete it when you're done.
   key_help: >-
-    A Claude Pro or Max subscription doesn't include an API key. API use is set up and
-    billed separately: [create a key]({url}).
+    Press Enter after typing your key. A Claude Pro or Max subscription doesn't include an
+    API key. API use is set up and billed separately: [create a key]({url}).
   needs_key: Enter your API key above first.
   check_button: Check key
   checking: Checking your key…
@@ -109,6 +114,16 @@ report:
   scenario: Scenario
   key_points: Key points
   covered_by: "Covered by: {where}"
+
+notice:
+  sample_language: The samples are in English, and so are the files you download from them.
+  live_language: >-
+    This analysis is in {written_in}, the language it was written in, and so are its
+    downloads. To get it in {selected}, analyze your project again.
+  # As used inside the sentence above.
+  language_name:
+    en: English
+    el: Greek
 
 view:
   label: Report view
@@ -238,6 +253,7 @@ short:
 
 errors:
   sample_not_found: That sample doesn't exist. Pick one from the list below.
+  unexpected: Something went wrong in the app. Please try again.
   no_samples: The samples can't be loaded right now. Please try again later.
   llm:
     invalid_key: >-

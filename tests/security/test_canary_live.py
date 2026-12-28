@@ -15,7 +15,8 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from troubleshooter.i18n import t
-from troubleshooter.ui import report_view
+from troubleshooter.llm import factory
+from troubleshooter.ui import live_view, report_view
 from troubleshooter.ui.state import VISITOR_KEY_WIDGET
 
 from .test_canary_key import CANARY_KEY, CASES, message
@@ -32,6 +33,7 @@ FAILURES = [
     if case != "success" and not (stage == "check" and case in ANSWER_ONLY)
 ]
 OPENAI_STYLE_KEY = "sk-proj-canary-canary-canary"
+CANARY_SCENARIO = "scenario-canary-unexpected-4c2e"
 
 
 def recorded(case: str) -> dict[str, Any]:
@@ -160,6 +162,44 @@ def test_no_failure_message_holds_the_key(
     assert not app.exception
     assert app.error, "the failure is shown"
     assert CANARY_KEY not in dump(app) + caplog.text
+
+
+@pytest.mark.expects_app_error
+def test_a_bug_in_the_key_check_logs_no_key_or_scenario(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(provider: str, api_key: str, model: str) -> None:
+        raise ValueError(f"bug with {api_key} and {CANARY_SCENARIO}")
+
+    monkeypatch.setattr(factory, "create_client", broken)
+
+    app = click(visit(CANARY_KEY, CANARY_SCENARIO), "live.check_button")
+
+    # Streamlit logs the full traceback of any exception that gets this far.
+    assert not app.exception
+    assert [error.value for error in app.error] == [t("errors.llm.unexpected")]
+    assert "ValueError" in caplog.text and "analyze.py:check_key:" in caplog.text
+    assert CANARY_KEY not in dump(app) + caplog.text
+    assert CANARY_SCENARIO not in caplog.text
+
+
+@pytest.mark.expects_app_error
+def test_a_bug_while_drawing_the_page_logs_no_key_or_scenario(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = visit(CANARY_KEY, CANARY_SCENARIO)
+
+    def broken(run: object, error: object) -> None:
+        raise ValueError(f"bug with {CANARY_KEY} and {CANARY_SCENARIO}")
+
+    monkeypatch.setattr(live_view, "render_live_result", broken)
+    app.run()
+
+    assert not app.exception
+    assert [error.value for error in app.error] == [t("errors.unexpected")]
+    assert "ValueError" in caplog.text and "test_canary_live.py:broken:" in caplog.text
+    assert CANARY_KEY not in dump(app) + caplog.text
+    assert CANARY_SCENARIO not in caplog.text
 
 
 @pytest.mark.parametrize("button", ["live.check_button", "live.analyze_button"])

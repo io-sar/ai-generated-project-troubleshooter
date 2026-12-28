@@ -7,6 +7,7 @@ the diff of tests/export/snapshots/ before committing it.
 import dataclasses
 import os
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from troubleshooter.export.renderer import (
     render_html,
     render_markdown,
 )
-from troubleshooter.i18n import t
+from troubleshooter.i18n import Language, current_language, t, using_language
 from troubleshooter.ui.state import RaciEdit, apply_raci_edits, apply_risk_edits, override_health
 
 SNAPSHOTS = Path(__file__).with_name("snapshots")
@@ -40,6 +41,7 @@ def export_input(sample: Sample, *, with_note: bool = True) -> ExportInput:
         source=sample.badge,
         scenario=sample.scenario,
         generated_at=FIXED_CLOCK,
+        language=Language.EN,
         changes=TrustedMarkdown(sample.changes) if with_note else None,
     )
 
@@ -207,3 +209,36 @@ def test_key_points_without_coverage_show_no_covered_by_line(permits: Sample) ->
     data = export_input(permits)
 
     assert t("report.covered_by", where="") not in render_markdown(data)
+
+
+@pytest.mark.parametrize("extension", RENDERERS)
+def test_an_english_report_exports_the_same_from_the_greek_interface(
+    permits: Sample, extension: str
+) -> None:
+    with using_language(Language.EL):
+        output = RENDERERS[extension](export_input(permits))
+        assert current_language() is Language.EL, "the interface keeps its language"
+
+    assert output == (SNAPSHOTS / f"permits.{extension}").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("extension", RENDERERS)
+def test_a_greek_report_exports_with_greek_labels_and_dates(
+    permits: Sample, extension: str
+) -> None:
+    data = replace(export_input(permits), language=Language.EL)
+
+    output = RENDERERS[extension](data)
+
+    with using_language(Language.EL):
+        headings = [t("risks.title"), t("memo.title"), t("updates.title")]
+    assert all(heading in output for heading in headings)
+    assert t("risks.title") not in output
+    assert {"md": "02/01/2026 03\\:04 UTC", "html": "02/01/2026 03:04 UTC"}[extension] in output
+
+
+def test_html_names_its_language_for_screen_readers(permits: Sample) -> None:
+    data = export_input(permits)
+
+    assert '<html lang="en">' in render_html(data)
+    assert '<html lang="el">' in render_html(replace(data, language=Language.EL))

@@ -256,6 +256,7 @@ def live_run_info(**changes: object) -> dict[str, object]:
     return {
         "provider": "anthropic",
         "model": "claude-haiku-5-5",
+        "language": "en",
         "prompt_versions": {"diagnose": "v1"},
         "ran_at": "2026-12-27T09:30:00Z",
         "diagnose_ms": 0,

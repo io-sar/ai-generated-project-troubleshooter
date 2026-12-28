@@ -1,5 +1,8 @@
+from contextvars import copy_context
 from enum import StrEnum
 from pathlib import Path
+from string import Formatter
+from threading import Thread
 from typing import Any
 
 import pytest
@@ -7,7 +10,7 @@ import yaml
 
 import troubleshooter.i18n
 from troubleshooter.domain import codes
-from troubleshooter.i18n import keys, t
+from troubleshooter.i18n import Language, current_language, keys, set_language, t, using_language
 
 CATALOG_DIR = Path(troubleshooter.i18n.__file__).parent
 
@@ -79,3 +82,86 @@ def test_catalog_has_no_duplicate_keys(catalog: Path) -> None:
 def test_code_translates_by_value() -> None:
     assert t(f"health_label.{codes.HealthLabel.AT_RISK}") == "At Risk"
     assert t(f"raci.{codes.RaciCode.ACCOUNTABLE}") == "Accountable"
+
+
+def in_language(language: Language, key: str, **params: Any) -> str:
+    def translate() -> str:
+        set_language(language)
+        return t(key, **params)
+
+    return copy_context().run(translate)
+
+
+def raw_texts(language: Language) -> dict[str, str]:
+    """Each text of a catalog as written, with its placeholders unfilled."""
+
+    def flatten(node: dict[str, Any], prefix: str = "") -> dict[str, str]:
+        flat: dict[str, str] = {}
+        for name, value in node.items():
+            if isinstance(value, dict):
+                flat |= flatten(value, f"{prefix}{name}.")
+            else:
+                flat[f"{prefix}{name}"] = str(value)
+        return flat
+
+    path = CATALOG_DIR / f"{language.value}.yaml"
+    return flatten(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def placeholders(text: str) -> list[tuple[str, str | None]]:
+    return sorted((name, spec) for _, name, spec, _ in Formatter().parse(text) if name)
+
+
+def test_every_language_has_the_same_keys() -> None:
+    assert keys(Language.EL) == keys(Language.EN)
+
+
+def test_every_language_has_the_same_placeholders() -> None:
+    english, greek = raw_texts(Language.EN), raw_texts(Language.EL)
+
+    different = [key for key in english if placeholders(english[key]) != placeholders(greek[key])]
+
+    assert not different
+
+
+def test_no_text_is_empty() -> None:
+    assert all(text.strip() for language in Language for text in raw_texts(language).values())
+
+
+def test_text_follows_the_set_language() -> None:
+    assert in_language(Language.EL, "analyze.button") == "Ανάλυση"
+    assert in_language(Language.EN, "analyze.button") == "Analyze"
+
+
+def test_missing_key_is_reported_in_greek_too() -> None:
+    with pytest.raises(KeyError, match=r"app\.nope"):
+        in_language(Language.EL, "app.nope")
+
+
+def test_numbers_follow_the_language() -> None:
+    counts = {"input": 1234567, "output": 89}
+    assert in_language(Language.EN, "hood.token_counts", **counts).startswith("1,234,567 ")
+    assert in_language(Language.EL, "hood.token_counts", **counts).startswith("1.234.567 ")
+    assert "2.7 " in in_language(Language.EN, "hood.latency_diagnose_only", diagnose=2.71)
+    assert "2,7 " in in_language(Language.EL, "hood.latency_diagnose_only", diagnose=2.71)
+
+
+def test_text_values_keep_their_punctuation_in_greek() -> None:
+    shown = in_language(Language.EL, "app.version", version="1.0.0,x")
+    assert shown.endswith("1.0.0,x")
+
+
+def test_a_language_set_in_one_thread_does_not_reach_another() -> None:
+    thread = Thread(target=set_language, args=(Language.EL,))
+    thread.start()
+    thread.join()
+
+    assert current_language() is Language.EN
+
+
+def test_using_language_restores_the_one_before_even_after_an_error() -> None:
+    with pytest.raises(ValueError, match="stop"), using_language(Language.EL):
+        assert t("analyze.button") == "Ανάλυση"
+        raise ValueError("stop")
+
+    assert current_language() is Language.EN

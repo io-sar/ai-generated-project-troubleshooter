@@ -47,6 +47,7 @@ class FakeProvider:
         self.log: list[str] = []
         self.models: list[str] = []
         self.prompts: list[str] = []
+        self.systems: list[str] = []
 
     def create_client(self, provider: Provider, api_key: str, model: str) -> LLMClient:
         assert api_key == KEY
@@ -64,6 +65,7 @@ class FakeClient:
     ) -> dict[str, Any]:
         self.provider.log.append("call")
         self.provider.prompts.append(user)
+        self.provider.systems.append(system)
         reply = self.provider.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
@@ -312,6 +314,7 @@ def test_every_input_is_disabled_while_a_run_is_in_progress(
     assert widgets and all(widget.disabled for widget in widgets)
 
 
+@pytest.mark.expects_app_error
 def test_an_unexpected_error_shows_a_message_and_enables_the_form_again(
     fake: FakeProvider, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -333,6 +336,7 @@ def test_an_unexpected_error_shows_a_message_and_enables_the_form_again(
     assert len(app.get("download_button")) == 2
 
 
+@pytest.mark.expects_app_error
 def test_an_unexpected_error_in_stage_2_keeps_the_diagnosis(fake: FakeProvider) -> None:
     fake.replies = [DIAGNOSIS, ValueError("bug")]
 
@@ -343,6 +347,7 @@ def test_an_unexpected_error_in_stage_2_keeps_the_diagnosis(fake: FakeProvider) 
     assert not button(app, "live.retry_button").disabled
 
 
+@pytest.mark.expects_app_error
 def test_an_unexpected_error_in_a_regeneration_keeps_the_report_and_the_feedback(
     fake: FakeProvider,
 ) -> None:
@@ -426,7 +431,7 @@ def test_regeneration_is_counted_under_the_hood(fake: FakeProvider) -> None:
     tokens = t("hood.token_counts", input=3 * CALL_INPUT_TOKENS, output=3 * CALL_OUTPUT_TOKENS)
     assert f"**{t('hood.tokens')}:** {tokens}" in hood
     assert f"**{t('hood.regenerations')}:** 1" in hood
-    assert any("regenerate v1" in line for line in hood)
+    assert any(f"regenerate {config.PROMPT_VERSIONS['regenerate']}" in line for line in hood)
 
 
 def test_regenerated_plan_flags_related_sections_until_dismissed(fake: FakeProvider) -> None:

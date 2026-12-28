@@ -8,7 +8,6 @@ may not import `llm`. Errors cross back to `ui` as their codes only.
 
 import logging
 import time
-import traceback
 from datetime import UTC, datetime
 
 import streamlit as st
@@ -16,13 +15,14 @@ from streamlit.elements.lib.mutable_status_container import StatusContainer
 
 import troubleshooter
 from troubleshooter import config
+from troubleshooter.app_logging import log_unexpected
 from troubleshooter.domain.models import LiveRun, LiveRunInfo, Report, Sample, Scenario
 from troubleshooter.domain.triage import needs_report
 from troubleshooter.engines.base import SectionRegenerator
 from troubleshooter.engines.llm_engine import LLMEngine, Prompts
 from troubleshooter.engines.prompts import load_prompts
 from troubleshooter.engines.sample_engine import SampleFormatError, list_sample_ids, load_sample
-from troubleshooter.i18n import t
+from troubleshooter.i18n import current_language, t
 from troubleshooter.llm import factory
 from troubleshooter.llm.base import LLMClient, Provider, Usage
 from troubleshooter.llm.errors import LLMError
@@ -65,6 +65,9 @@ def check_key(provider: str, model: str) -> str:
         factory.create_client(Provider(provider), state.visitor_key().strip(), model).check_access()
     except LLMError as error:
         return error.kind.value
+    except Exception as error:
+        log_unexpected("Key check", error)
+        return state.UNEXPECTED_ERROR
     return state.KEY_CHECK_OK
 
 
@@ -87,7 +90,9 @@ def run_live_action(action: str, request: LiveRequest) -> None:
     )
     error: str | None = None
     try:
-        prompts = load_prompts()
+        # A run also stays in its language, so a report never mixes two.
+        language = current_language().value if kept is None else kept.run.language
+        prompts = load_prompts(language=language)
         with st.status(t("live.running")) as status:
             # Inside the try, because building the client refuses another provider's key.
             client = factory.create_client(Provider(provider), state.visitor_key().strip(), model)
@@ -96,25 +101,17 @@ def run_live_action(action: str, request: LiveRequest) -> None:
             if action == state.REGENERATE:
                 regenerate_section(engine, client, prompts, status)
             else:
-                run = kept or diagnose(engine, client, prompts, request, status)
+                run = kept or diagnose(engine, client, prompts, request, language, status)
                 if needs_report(run.diagnosis):
                     write_report(engine, client, run, status)
             status.update(label=t("live.done"), state="complete")
     except LLMError as failure:
         error = failure.kind.value
     except Exception as failure:
-        log_unexpected(action, failure)
+        log_unexpected(f"Live action {action}", failure)
         error = state.UNEXPECTED_ERROR
     state.finish_live_action(error)
     st.rerun()
-
-
-def log_unexpected(action: str, error: Exception) -> None:
-    """Log a bug's type and call path, but not its message, which can hold visitor text."""
-    path = " > ".join(
-        f"{frame.name}:{frame.lineno}" for frame in traceback.extract_tb(error.__traceback__)
-    )
-    logger.error("Live action %s failed: %s at %s", action, type(error).__name__, path)
 
 
 def ensure_key_checked(client: LLMClient, model: str, status: StatusContainer) -> None:
@@ -135,6 +132,7 @@ def diagnose(
     client: LLMClient,
     prompts: Prompts,
     request: LiveRequest,
+    language: str,
     status: StatusContainer,
 ) -> LiveRun:
     """Run stage 1, show its diagnosis as a new Live run, and return that run."""
@@ -149,6 +147,7 @@ def diagnose(
         run=LiveRunInfo(
             provider=request.provider,
             model=request.model,
+            language=language,
             prompt_versions=prompt_versions(prompts),
             ran_at=datetime.now(UTC),
             diagnose_ms=elapsed_ms(started),
@@ -252,6 +251,9 @@ chosen = st.selectbox(
     ids,
     index=ids.index(requested) if requested in samples else 0,
     format_func=lambda sample_id: samples[sample_id].title,
+    # Without a key, the translated label is the widget's identity, so a language switch
+    # would reset the choice.
+    key="sample",
 )
 
 if st.button(t("analyze.button"), type="primary"):

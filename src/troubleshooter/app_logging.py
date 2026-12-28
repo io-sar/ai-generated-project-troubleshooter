@@ -7,12 +7,16 @@ Python's default level would hide those lines.
 
 import logging
 import sys
+import traceback
+from pathlib import Path
 from typing import TextIO
 
 from troubleshooter import config
 
 PROJECT_LOGGER = "troubleshooter"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+logger = logging.getLogger(f"{PROJECT_LOGGER}.app")
 
 
 class _AppHandler(logging.StreamHandler[TextIO]):
@@ -26,9 +30,23 @@ def configure_app_logging() -> None:
     time: it adds its handler only once. The root logger is left alone, and the project's
     lines still propagate to it, so they print once in the app and stay visible to tests.
     """
-    logger = logging.getLogger(PROJECT_LOGGER)
-    logger.setLevel(config.LOG_LEVEL)
-    if not any(isinstance(handler, _AppHandler) for handler in logger.handlers):
+    project = logging.getLogger(PROJECT_LOGGER)
+    project.setLevel(config.LOG_LEVEL)
+    if not any(isinstance(handler, _AppHandler) for handler in project.handlers):
         handler = _AppHandler(sys.stdout)
         handler.setFormatter(logging.Formatter(LOG_FORMAT))
-        logger.addHandler(handler)
+        project.addHandler(handler)
+
+
+def log_unexpected(place: str, error: Exception) -> None:
+    """Log a bug's type and call path, but not its message, which can hold visitor text.
+
+    Args:
+        place: What the app was doing, in words that hold no visitor text.
+        error: The exception, which the caller has caught.
+    """
+    path = " > ".join(
+        f"{Path(frame.filename).name}:{frame.name}:{frame.lineno}"
+        for frame in traceback.extract_tb(error.__traceback__)
+    )
+    logger.error("%s failed: %s at %s", place, type(error).__name__, path)

@@ -53,9 +53,12 @@ from troubleshooter.export.renderer import (
     render_html,
     render_markdown,
 )
-from troubleshooter.i18n import t
+from troubleshooter.i18n import Language, current_language, t, using_language
 from troubleshooter.ui import state
 from troubleshooter.ui.state import EditRejected, RaciEdit
+
+# The recorded samples were written in English and aren't translated.
+SAMPLE_LANGUAGE = Language.EN
 
 BadgeColor = Literal["green", "blue", "orange", "red"]
 
@@ -79,6 +82,8 @@ def render_badge(source: ReportSource) -> None:
 def render_report_header(sample: Sample) -> None:
     """Show the badge, the sample's title, its scenario and its key points."""
     render_badge(sample.badge)
+    if current_language() is not SAMPLE_LANGUAGE:
+        st.info(t("notice.sample_language"))
     if recorded_with_default_model(sample.run, config.DEFAULT_MODELS):
         st.caption(t("badge.default_model_note", model=plain(sample.run.model)))
     st.header(sample.title, anchor=False)
@@ -91,8 +96,19 @@ def render_report_header(sample: Sample) -> None:
 
 
 def render_live_header(run: LiveRun) -> None:
-    """Show the Live badge, a fixed title and the visitor's scenario as plain text."""
+    """Show the Live badge, a fixed title and the visitor's scenario as plain text.
+
+    A notice explains an analysis that isn't in the selected language, which happens when
+    the visitor switches language after the run.
+    """
     render_badge(ReportSource.LIVE)
+    written_in, selected = Language(run.run.language), current_language()
+    if written_in is not selected:
+        names = {
+            "written_in": t(f"notice.language_name.{written_in}"),
+            "selected": t(f"notice.language_name.{selected}"),
+        }
+        st.info(t("notice.live_language", **names))
     st.header(t("live.report_title"), anchor=False)
     st.subheader(t("report.scenario"), anchor=False)
     st.text(run.scenario.text)
@@ -425,7 +441,9 @@ def _render_health_override(dimension: Dimension, status: DimensionHealth) -> No
             labels,
             index=labels.index(label_for(status.score)),
             format_func=lambda code: t(f"health_label.{code}"),
-            key=state.editor_key(f"health_{dimension}_label"),
+            # One key per language, because a browser holds the choice by its translated label
+            # (see `ui/language.py`). An unapplied choice starts again after a switch.
+            key=state.editor_key(f"health_{dimension}_label_{current_language()}"),
         )
         note = st.text_input(
             t("edit.note_for", dimension=name),
@@ -577,6 +595,7 @@ def sample_export(sample: Sample, report: Report, generated_at: datetime) -> Exp
         source=sample.badge,
         scenario=sample.scenario,
         generated_at=generated_at,
+        language=SAMPLE_LANGUAGE,
         changes=TrustedMarkdown(sample.changes),
         covered_by=tuple(sample.covered_by),
     )
@@ -584,12 +603,16 @@ def sample_export(sample: Sample, report: Report, generated_at: datetime) -> Exp
 
 def live_export(run: LiveRun, report: Report, generated_at: datetime) -> ExportInput:
     """Return what a Live run's export shows: the AI's report, with the visitor's edits."""
+    language = Language(run.run.language)
+    with using_language(language):
+        title = t("live.report_title")
     return ExportInput(
         report=report,
-        title=t("live.report_title"),
+        title=title,
         source=ReportSource.LIVE,
         scenario=run.scenario,
         generated_at=generated_at,
+        language=language,
     )
 
 

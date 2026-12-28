@@ -33,7 +33,7 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 ## Tests gate merges
 - **Rule:** CI runs the full suite on every push and pull request, and feature branches reach `develop` only with CI green.
 - **Why:** A test that blocks nothing is eventually ignored.
-- **Status:** Enforced in CI. Whether branch protection blocks the merge on GitHub is not checked here.
+- **Status:** Enforced in CI, and by a GitHub ruleset that blocks merging into `main` or `develop` until the checks pass.
 
 ## Coverage as a signal
 - **Rule:** Track coverage and keep a floor of 80% on `domain`. Don't write tests only to raise the number.
