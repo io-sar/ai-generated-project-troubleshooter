@@ -27,11 +27,11 @@ def apply_language() -> None:
 
 
 def update_link() -> None:
-    """Make the page's address match the language. Call it after `st.navigation`.
+    """Make the page's address match the language. Call it once the page has run.
 
     On Streamlit Cloud the app runs inside an outer page, whose address the visitor sees.
-    `st.navigation` makes that page set its address again, and it can still hold the old one,
-    so a change made earlier would be lost.
+    After `st.navigation`, that page writes its address again from the last one it drew. A
+    change sent at about the same moment is lost, so this one is sent well after it.
     """
     language = current_language()
     if language is not DEFAULT_LANGUAGE:

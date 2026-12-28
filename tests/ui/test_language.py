@@ -102,20 +102,30 @@ def test_switching_to_greek_and_back() -> None:
     assert link_language(app) is None
 
 
-def test_the_link_changes_only_after_the_navigation_step(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Streamlit Cloud's outer page restores the old link if it changes before that step."""
+def test_the_link_changes_only_after_the_page_has_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An earlier change can be lost on Streamlit Cloud. See `update_link`."""
     app = run_app(sample=SAMPLE, lang="el")
-    at_navigation: list[str | None] = []
-    real = st.navigation
+    seen: list[str | None] = []
+    real = report_view.render_under_the_hood  # drawn near the end of the page
 
-    def spy(*args: Any, **kwargs: Any) -> Any:
-        at_navigation.append(st.query_params.get("lang"))
-        return real(*args, **kwargs)
+    def spy(*args: Any, **kwargs: Any) -> None:
+        seen.append(st.query_params.get("lang"))
+        real(*args, **kwargs)
 
-    monkeypatch.setattr(st, "navigation", spy)
+    monkeypatch.setattr(report_view, "render_under_the_hood", spy)
     switch(app, Language.EN)
 
-    assert at_navigation == ["el"]
+    assert seen == ["el"]
+    assert link_language(app) is None
+
+
+def test_the_link_follows_the_switch_in_live_mode_too() -> None:
+    app = live_app()
+
+    switch(app, Language.EL)
+    assert link_language(app) == "el"
+
+    switch(app, Language.EN)
     assert link_language(app) is None
 
 
