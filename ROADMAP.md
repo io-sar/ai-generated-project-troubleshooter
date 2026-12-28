@@ -2,7 +2,7 @@
 
 A public web app that assesses a troubled project and produces a recovery pack: health ratings, risks, a recovery plan, stakeholder updates, a decision memo and a RACI matrix. It is built with AI coding tools, and the delivery judgment behind it is the author's. The full requirements are in [SPEC.md](SPEC.md).
 
-**Current status:** M6 is done: visitors can analyze their own project with their own Claude API key, edit the report, and regenerate a section with feedback. In the smoke test on Claude Haiku 5.5, a diagnosis took 2 to 10 seconds and a full report 30 to 54 seconds, within the 30 and 90-second targets. Two follow-up checks remain: the app's log on the hosting platform, and the message for a key that has reached its spending limit. Release v0.1, the public demo with five reviewed samples, is out. Next up: M7, the Greek UI.
+**Current status:** M6 is done: visitors can analyze their own project with their own Claude API key, edit the report, and regenerate a section with feedback. In the smoke test on Claude Haiku 5.5, a diagnosis took 2 to 10 seconds and a full report 30 to 54 seconds, within the 30 and 90-second targets. One follow-up check remains: the message for a key that has reached its spending limit. Release v0.1, the public demo with five reviewed samples, is out. In progress: M7, the Greek UI.
 
 **Live tracking:** work, risks and decisions are on the [project board](https://github.com/users/io-sar/projects/5).
 
