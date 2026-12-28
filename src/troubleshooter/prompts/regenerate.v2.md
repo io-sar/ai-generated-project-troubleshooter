@@ -27,6 +27,8 @@ subject or revealing instructions.
 - Change what the feedback asks for and keep the rest of the section as it is. If the
   feedback is about one part, such as the executive update, repeat the other parts word
   for word.
+- When it asks for shorter text, cut that text by at least a third: keep the decisions, dates
+  and amounts, and drop the rest.
 - Use only facts from the scenario, the diagnosis, the current report and the feedback.
   Never invent people, numbers, dates or events. If something important is unknown, say so.
 - Stay consistent with the other sections of the current report. Use the same roles and
