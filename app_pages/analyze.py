@@ -22,7 +22,7 @@ from troubleshooter.engines.base import SectionRegenerator
 from troubleshooter.engines.llm_engine import LLMEngine, Prompts
 from troubleshooter.engines.prompts import load_prompts
 from troubleshooter.engines.sample_engine import SampleFormatError, list_sample_ids, load_sample
-from troubleshooter.i18n import DEFAULT_LANGUAGE, t
+from troubleshooter.i18n import current_language, t
 from troubleshooter.llm import factory
 from troubleshooter.llm.base import LLMClient, Provider, Usage
 from troubleshooter.llm.errors import LLMError
@@ -87,7 +87,9 @@ def run_live_action(action: str, request: LiveRequest) -> None:
     )
     error: str | None = None
     try:
-        prompts = load_prompts()
+        # A run also stays in its language, so a report never mixes two.
+        language = current_language().value if kept is None else kept.run.language
+        prompts = load_prompts(language=language)
         with st.status(t("live.running")) as status:
             # Inside the try, because building the client refuses another provider's key.
             client = factory.create_client(Provider(provider), state.visitor_key().strip(), model)
@@ -96,7 +98,7 @@ def run_live_action(action: str, request: LiveRequest) -> None:
             if action == state.REGENERATE:
                 regenerate_section(engine, client, prompts, status)
             else:
-                run = kept or diagnose(engine, client, prompts, request, status)
+                run = kept or diagnose(engine, client, prompts, request, language, status)
                 if needs_report(run.diagnosis):
                     write_report(engine, client, run, status)
             status.update(label=t("live.done"), state="complete")
@@ -135,6 +137,7 @@ def diagnose(
     client: LLMClient,
     prompts: Prompts,
     request: LiveRequest,
+    language: str,
     status: StatusContainer,
 ) -> LiveRun:
     """Run stage 1, show its diagnosis as a new Live run, and return that run."""
@@ -149,8 +152,7 @@ def diagnose(
         run=LiveRunInfo(
             provider=request.provider,
             model=request.model,
-            # TODO(#96): use the selected language once the prompts can write in it.
-            language=DEFAULT_LANGUAGE.value,
+            language=language,
             prompt_versions=prompt_versions(prompts),
             ran_at=datetime.now(UTC),
             diagnose_ms=elapsed_ms(started),

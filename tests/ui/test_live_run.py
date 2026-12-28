@@ -47,6 +47,7 @@ class FakeProvider:
         self.log: list[str] = []
         self.models: list[str] = []
         self.prompts: list[str] = []
+        self.systems: list[str] = []
 
     def create_client(self, provider: Provider, api_key: str, model: str) -> LLMClient:
         assert api_key == KEY
@@ -64,6 +65,7 @@ class FakeClient:
     ) -> dict[str, Any]:
         self.provider.log.append("call")
         self.provider.prompts.append(user)
+        self.provider.systems.append(system)
         reply = self.provider.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
@@ -426,7 +428,7 @@ def test_regeneration_is_counted_under_the_hood(fake: FakeProvider) -> None:
     tokens = t("hood.token_counts", input=3 * CALL_INPUT_TOKENS, output=3 * CALL_OUTPUT_TOKENS)
     assert f"**{t('hood.tokens')}:** {tokens}" in hood
     assert f"**{t('hood.regenerations')}:** 1" in hood
-    assert any("regenerate v1" in line for line in hood)
+    assert any(f"regenerate {config.PROMPT_VERSIONS['regenerate']}" in line for line in hood)
 
 
 def test_regenerated_plan_flags_related_sections_until_dismissed(fake: FakeProvider) -> None:

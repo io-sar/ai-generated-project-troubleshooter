@@ -14,12 +14,14 @@ from troubleshooter.domain.codes import (
 from troubleshooter.domain.models import Scenario
 from troubleshooter.engines.llm_engine import LLMEngine
 from troubleshooter.engines.prompts import (
+    LANGUAGE_NAMES,
     PromptFileError,
     load_prompt,
     load_prompts,
     prompt_fingerprint,
     rule_values,
 )
+from troubleshooter.i18n import Language
 
 from .test_llm_engine import DIAGNOSIS, ScriptedClient
 
@@ -89,6 +91,35 @@ def test_every_prompt_file_has_a_header_matching_its_name() -> None:
     for path in sorted(config.PROMPTS_DIR.glob("*.md")):
         prompt_id, version = path.stem.split(".")
         assert load_prompt(config.PROMPTS_DIR, prompt_id, version).id == prompt_id
+
+
+# Output language
+
+
+def test_every_interface_language_has_a_name_for_the_prompts() -> None:
+    assert set(LANGUAGE_NAMES) == {language.value for language in Language}
+
+
+@pytest.mark.parametrize("stage", ["diagnose", "generate", "regenerate"])
+@pytest.mark.parametrize(
+    ("code", "name", "other"), [("en", "English", "Greek"), ("el", "Greek", "English")]
+)
+def test_each_stage_is_told_the_output_language(
+    stage: str, code: str, name: str, other: str
+) -> None:
+    text = " ".join(getattr(load_prompts(language=code), stage).text.split())
+
+    assert f"Write every text value in plain, specific {name}, whatever language" in text
+    assert other not in text
+
+
+def test_the_output_language_is_english_unless_asked() -> None:
+    assert load_prompts() == load_prompts(language="en")
+
+
+def test_an_unknown_output_language_fails() -> None:
+    with pytest.raises(KeyError, match="fr"):
+        load_prompts(language="fr")
 
 
 # Rule numbers come from the domain

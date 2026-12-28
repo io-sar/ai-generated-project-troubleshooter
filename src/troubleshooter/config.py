@@ -61,7 +61,7 @@ API_KEY_PAGES = {"anthropic": "https://platform.claude.com/settings/keys"}
 SAMPLES_DIR = Path(__file__).with_name("samples")
 PROMPTS_DIR = Path(__file__).with_name("prompts")
 # The prompt version each stage uses. A new version is a new file, so old runs stay traceable.
-PROMPT_VERSIONS = {"diagnose": "v2", "generate": "v1", "repair": "v1", "regenerate": "v1"}
+PROMPT_VERSIONS = {"diagnose": "v3", "generate": "v2", "repair": "v1", "regenerate": "v2"}
 
 # The only address where the author runs the app. The key notice names it, so visitors can
 # check it against the address bar before entering a key (threat T1).

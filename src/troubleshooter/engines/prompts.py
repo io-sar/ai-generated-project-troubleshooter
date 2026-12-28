@@ -6,7 +6,8 @@ header is sent to the model.
 
 Numbers that are business rules, such as the health bands and the escalation thresholds,
 are written in the files as `{{name}}` placeholders and filled from `domain` here, so a
-prompt can never disagree with the rules the app applies.
+prompt can never disagree with the rules the app applies. `{{language}}` is the language
+the model answers in.
 """
 
 import hashlib
@@ -24,6 +25,9 @@ from troubleshooter.engines.llm_engine import Prompt, Prompts
 
 _HEADER = re.compile(r"\A---\n(?P<header>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)
 _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+# How the prompts name each output language, by its code in the UI catalogs.
+LANGUAGE_NAMES = {"en": "English", "el": "Greek"}
+DEFAULT_LANGUAGE = "en"
 
 
 class PromptFileError(ValueError):
@@ -31,18 +35,28 @@ class PromptFileError(ValueError):
 
 
 def load_prompts(
-    root: Path = config.PROMPTS_DIR, versions: dict[str, str] = config.PROMPT_VERSIONS
+    root: Path = config.PROMPTS_DIR,
+    versions: dict[str, str] = config.PROMPT_VERSIONS,
+    *,
+    language: str = DEFAULT_LANGUAGE,
 ) -> Prompts:
     """Load the prompt for each pipeline stage, at the versions set in `config.py`.
+
+    Args:
+        root: The folder with the prompt files.
+        versions: Each prompt ID's version.
+        language: The code of the language the model answers in, from `LANGUAGE_NAMES`.
 
     Raises:
         PromptFileError: a file is missing or malformed.
     """
     names = [field.name for field in fields(Prompts)]
-    return Prompts(**{name: load_prompt(root, name, versions[name]) for name in names})
+    return Prompts(**{name: load_prompt(root, name, versions[name], language) for name in names})
 
 
-def load_prompt(root: Path, prompt_id: str, version: str) -> Prompt:
+def load_prompt(
+    root: Path, prompt_id: str, version: str, language: str = DEFAULT_LANGUAGE
+) -> Prompt:
     """Load one prompt file by ID and version, with its placeholders filled.
 
     Raises:
@@ -63,7 +77,7 @@ def load_prompt(root: Path, prompt_id: str, version: str) -> Prompt:
         version,
     ):
         raise PromptFileError(f"{path.name}: the header's id and version don't match its name")
-    return Prompt(prompt_id, version, _fill(match["body"].strip(), path.name))
+    return Prompt(prompt_id, version, _fill(match["body"].strip(), path.name, language))
 
 
 def prompt_fingerprint(root: Path, prompt_id: str, version: str) -> str:
@@ -104,8 +118,8 @@ def rule_values() -> dict[str, int]:
     }
 
 
-def _fill(body: str, name: str) -> str:
-    values = rule_values()
+def _fill(body: str, name: str, language: str) -> str:
+    values = {**rule_values(), "language": LANGUAGE_NAMES[language]}
 
     def value(match: re.Match[str]) -> str:
         key = match[1]

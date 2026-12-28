@@ -14,6 +14,7 @@ from troubleshooter.export.renderer import ExportInput, render_html, render_mark
 from troubleshooter.i18n import Language, current_language, set_language, t, using_language
 from troubleshooter.llm import factory
 from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.llm.errors import LLMError, LLMErrorKind
 from troubleshooter.ui import report_view
 
 from .test_live_run import DIAGNOSIS, REPORT, FakeProvider, analyze, fake, live_app
@@ -309,3 +310,81 @@ def infos_about_language(app: AppTest) -> list[str]:
     names = {"written_in": "|", "selected": "|"}
     starts = [t("notice.live_language", **names), greek("notice.live_language", **names)]
     return [i for i in infos(app) if i.startswith(tuple(s.split("|")[0] for s in starts))]
+
+
+# Live output
+
+
+def asked_for(fake: FakeProvider) -> list[str]:
+    """Return the language each model call so far was told to answer in."""
+    return [
+        name
+        for system in fake.systems
+        for name in ("English", "Greek")
+        if f"plain, specific {name}" in system
+    ]
+
+
+def press(app: AppTest, label: str) -> AppTest:
+    """Click a button by its label, on a page shown in Greek."""
+    next(button for button in app.button if button.label == label).click()
+    with using_language(Language.EL):
+        return app.run()
+
+
+def test_a_run_from_the_greek_interface_asks_for_greek_and_exports_greek(
+    fake: FakeProvider, downloads: list[str]
+) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+    app = switch(live_app(), Language.EL)
+
+    press(app, greek("live.analyze_button"))
+
+    assert not app.exception
+    assert asked_for(fake) == ["Greek", "Greek"]
+    assert not infos_about_language(app)
+    for file in downloads[-2:]:
+        assert greek("live.report_title") in file
+        assert greek("risks.title") in file
+
+    switch(app, Language.EN)
+    assert infos_about_language(app) == [
+        t("notice.live_language", written_in="Greek", selected="English")
+    ]
+
+
+def test_an_english_run_asks_for_english(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+
+    analyze(live_app())
+
+    assert asked_for(fake) == ["English", "English"]
+
+
+def test_regeneration_after_a_switch_stays_in_the_reports_language(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+    app = switch(analyze(live_app()), Language.EL)
+    fake.replies = [REPORT["stakeholder_updates"]]
+    fake.systems.clear()
+
+    box = next(area for area in app.text_area if "stakeholder_updates" in str(area.key))
+    box.input("Πιο σύντομα.")
+    app.button(key="regenerate_stakeholder_updates").click()
+    with using_language(Language.EL):
+        app.run()
+
+    assert not app.exception
+    assert asked_for(fake) == ["English"]
+    assert len(infos_about_language(app)) == 1
+
+
+def test_a_retry_after_a_switch_stays_in_the_diagnosis_language(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, LLMError(LLMErrorKind.TIMEOUT)]
+    app = switch(analyze(live_app()), Language.EL)
+    fake.replies = [REPORT]
+    fake.systems.clear()
+
+    press(app, greek("live.retry_button"))
+
+    assert not app.exception
+    assert asked_for(fake) == ["English"]
