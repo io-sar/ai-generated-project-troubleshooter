@@ -18,6 +18,7 @@ This repo follows [Gitflow](https://www.atlassian.com/git/tutorials/comparing-wo
 - Commits on a `feature/*` branch don't need approval. Ask for approval before every other commit, and before every push, merge or pull request. Show the branch and the proposed message first.
 - Write commit messages in the plain imperative: `Add risk score calculation`.
 - Keep the `Co-Authored-By: Claude` line on commits made by Claude.
+- After a merge into the branch the public app builds from (now `develop`) that changes code, ask the author to reboot the app on Streamlit Cloud, then open it and check that a sample loads. Without a reboot, Cloud can run new files next to old ones still in memory, which took the app down on 2026-12-28.
 
 ## Issues and the board
 - Track work as issues on the public GitHub Project board, using the task, risk and decision templates in `.github/ISSUE_TEMPLATE`.

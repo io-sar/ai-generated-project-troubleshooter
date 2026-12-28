@@ -46,10 +46,10 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 - **Status:** Enforced: static analysis (ruff's `S` rules, gitleaks) and dependency scanning (`uv audit` in CI, M6, [#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
 
 ## Smoke tests after deploy
-- **Rule:** Run the manual smoke and timing checks in the roadmap before each release.
-- **Why:** Catches a broken deploy before visitors do.
+- **Rule:** Run the manual smoke and timing checks in the roadmap before each release. After every merge that changes the deployed code, reboot the app on Streamlit Cloud and check that a sample loads.
+- **Why:** Catches a broken deploy before visitors do. Cloud can update the files without restarting the app, so a new file runs next to old modules still in memory. On 2026-12-28 that took the public app down with an import error until it was rebooted.
 - **Decision:** Kept the roadmap's manual checks. Streamlit Community Cloud deploys from GitHub with no post-deploy hook or automatic rollback.
-- **Status:** Kept current (ROADMAP: Release v0.1 and v1.0).
+- **Status:** Kept current (ROADMAP: Release v0.1 and v1.0). The reboot step was added in M7.
 
 ## Flaky tests
 - **Rule:** A test that fails intermittently gets an issue and is fixed or deleted. Never re-run until green as a habit.
