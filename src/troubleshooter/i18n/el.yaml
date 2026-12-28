@@ -64,7 +64,7 @@ how:
 mode:
   label: Λειτουργία
   demo: Δείγματα (χωρίς κλειδί)
-  live: Ζωντανό AI (με δικό σας κλειδί)
+  live: Live AI (με δικό σας κλειδί)
 
 analyze:
   sample_label: Δείγμα σεναρίου
@@ -208,7 +208,7 @@ hood:
   title: Τεχνικές λεπτομέρειες
   engine: Μηχανή
   sample_engine: Αποθηκευμένο δείγμα
-  live_engine: Ζωντανό AI
+  live_engine: Live AI
   ran_at: Εκτελέστηκε
   time_format: "%d/%m/%Y %H:%M UTC"
   latency: Χρόνος
@@ -296,19 +296,19 @@ dimension:
   stakeholder_confidence: Εμπιστοσύνη ενδιαφερομένων
 
 health_label:
-  good: Καλή
-  problematic: Προβληματική
-  at_risk: Σε κίνδυνο
+  good: Καλό
+  problematic: Προβληματικό
+  at_risk: Σε Κίνδυνο
 
 escalation:
   team: Ομάδα
   pm: PM
-  sponsor: Χορηγός
+  sponsor: Sponsor
   steering: Επιτροπή καθοδήγησης
 
 badge:
   recorded: Καταγεγραμμένη εκτέλεση AI, ελεγμένη από τον δημιουργό
-  live: Ζωντανό AI
+  live: Live AI
   default_model_note: >-
     Καταγράφηκε με το {model}, το προεπιλεγμένο και φθηνότερο μοντέλο της εφαρμογής, για να
     μένει χαμηλό το κόστος της επίδειξης. Τα μεγαλύτερα μοντέλα δίνουν συνήθως καλύτερα πρώτα
