@@ -6,6 +6,11 @@ app:
   title: AI Project Troubleshooter
   version: Version {version}
 
+language:
+  label: Language
+  en: English
+  el: Ελληνικά
+
 nav:
   analyze: Analyze
   how_built: How this was built

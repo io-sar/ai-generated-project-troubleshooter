@@ -252,6 +252,9 @@ chosen = st.selectbox(
     ids,
     index=ids.index(requested) if requested in samples else 0,
     format_func=lambda sample_id: samples[sample_id].title,
+    # Without a key, the translated label is the widget's identity, so a language switch
+    # would reset the choice.
+    key="sample",
 )
 
 if st.button(t("analyze.button"), type="primary"):

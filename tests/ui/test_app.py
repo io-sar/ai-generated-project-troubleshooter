@@ -375,7 +375,7 @@ def test_healthy_sample_shows_the_short_result(sample_copy: Path) -> None:
     assert f"- {escape_markdown('Vendor *SLA* review')}" in markdown_text(app)
     assert t("compare.changes") in [element.value for element in app.subheader]
     # No report, so nothing to edit, compare or download, and no scores under the hood.
-    assert [control.key for control in app.segmented_control] == ["mode"]
+    assert [control.key for control in app.segmented_control] == ["language", "mode"]
     assert not app.data_editor
     assert not app.get("download_button")
     assert len(app.expander[-1].dataframe) == 1
@@ -641,7 +641,7 @@ def test_draft_has_no_input_widgets() -> None:
     # The only inputs on the page are the mode switch, sample picker, Analyze and view switch.
     assert len(app.selectbox) == 1
     assert len(app.button) == 1
-    assert [control.key for control in app.segmented_control] == ["mode", "report_view"]
+    assert [control.key for control in app.segmented_control] == ["language", "mode", "report_view"]
     assert not app.text_input
     assert not app.text_area
     assert not app.number_input
