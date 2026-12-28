@@ -102,6 +102,23 @@ def test_switching_to_greek_and_back() -> None:
     assert link_language(app) is None
 
 
+def test_the_link_changes_only_after_the_navigation_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Streamlit Cloud's outer page restores the old link if it changes before that step."""
+    app = run_app(sample=SAMPLE, lang="el")
+    at_navigation: list[str | None] = []
+    real = st.navigation
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        at_navigation.append(st.query_params.get("lang"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(st, "navigation", spy)
+    switch(app, Language.EN)
+
+    assert at_navigation == ["el"]
+    assert link_language(app) is None
+
+
 def test_the_other_page_has_the_switch_and_keeps_the_language() -> None:
     app = switch(run_app(), Language.EL)
 
