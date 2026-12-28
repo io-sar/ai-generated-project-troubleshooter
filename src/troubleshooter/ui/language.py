@@ -6,7 +6,7 @@ after that the switch decides, and the link follows it so it can be shared.
 
 import streamlit as st
 
-from troubleshooter.i18n import DEFAULT_LANGUAGE, Language, set_language, t
+from troubleshooter.i18n import DEFAULT_LANGUAGE, Language, current_language, set_language, t
 
 LANGUAGE_WIDGET = "language"
 _LINK_PARAM = "lang"
@@ -24,6 +24,16 @@ def apply_language() -> None:
     if st.session_state.get(_LAST_LANGUAGE_KEY, language) != language:
         _resend_choices()
     st.session_state[_LAST_LANGUAGE_KEY] = language
+
+
+def update_link() -> None:
+    """Make the page's address match the language. Call it after `st.navigation`.
+
+    On Streamlit Cloud the app runs inside an outer page, whose address the visitor sees.
+    `st.navigation` makes that page set its address again, and it can still hold the old one,
+    so a change made earlier would be lost.
+    """
+    language = current_language()
     if language is not DEFAULT_LANGUAGE:
         st.query_params[_LINK_PARAM] = language.value
     elif _LINK_PARAM in st.query_params:

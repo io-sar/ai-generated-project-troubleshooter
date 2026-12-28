@@ -11,7 +11,7 @@ from troubleshooter.i18n import t
 from troubleshooter.llm.logs import quiet_sdk_loggers
 from troubleshooter.ui import state
 from troubleshooter.ui.about import render_about_sidebar
-from troubleshooter.ui.language import apply_language, render_language_switch
+from troubleshooter.ui.language import apply_language, render_language_switch, update_link
 
 quiet_sdk_loggers()
 configure_app_logging()
@@ -24,6 +24,7 @@ page = st.navigation(
         st.Page(config.HOW_BUILT_PAGE, title=t("nav.how_built")),
     ]
 )
+update_link()
 render_about_sidebar()
 render_language_switch(busy=state.pending_live_action() is not None)
 try:
