@@ -3,8 +3,8 @@
 Each case goes through the real factory and adapter. Only the network is replaced, by a
 mock transport, so the key travels the same path a visitor's key does.
 
-Covered so far: the factory, the Anthropic adapter (the only provider in v1, ADR 0006) and
-the two-stage engine. Session dumps (M6) join this file when they exist.
+This file covers the factory, the Anthropic adapter (the only provider in v1, ADR 0006) and
+the two-stage engine. `test_canary_live.py` covers the Live mode screens and session.
 """
 
 import logging
@@ -183,7 +183,7 @@ def test_full_pipeline_keeps_key_and_scenario_out_of_logs_and_errors(
     client = factory.create_client(
         Provider.ANTHROPIC, CANARY_KEY, config.MODELS["anthropic"].default
     )
-    prompts = Prompts(*(Prompt(name, "v1", name) for name in ("diagnose", "generate", "repair")))
+    prompts = Prompts(*(Prompt(name, "v1", name) for name in config.PROMPT_VERSIONS))
     scenario = Scenario(project_type=ProjectType.PRODUCT_LAUNCH, text=CANARY_SCENARIO)
 
     with pytest.raises(LLMError) as caught:

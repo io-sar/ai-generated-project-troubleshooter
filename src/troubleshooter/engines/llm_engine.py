@@ -1,5 +1,7 @@
 """The two-stage Live pipeline: diagnose the scenario, then write the report.
 
+One section of a report can also be written again, following the visitor's feedback.
+
 Each stage asks the model for structured output and validates the answer. A failed answer
 gets one repair call, then a typed error. Transport errors are retried by the SDK only, so
 they pass through here unchanged.
@@ -14,7 +16,19 @@ from typing import Any, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from troubleshooter import config
-from troubleshooter.domain.models import HUMAN_FIELDS, Diagnosis, Report, Scenario
+from troubleshooter.domain.codes import ReportSection
+from troubleshooter.domain.models import (
+    HUMAN_FIELDS,
+    DecisionMemo,
+    Diagnosis,
+    HealthScores,
+    RaciMatrix,
+    RecoveryPlan,
+    Report,
+    RiskRegister,
+    Scenario,
+    StakeholderUpdates,
+)
 from troubleshooter.domain.triage import needs_report
 from troubleshooter.llm.base import LLMClient
 from troubleshooter.llm.errors import InvalidOutputError, LLMError, LLMErrorKind
@@ -26,9 +40,26 @@ Answer = TypeVar("Answer", bound=BaseModel)
 # Untrusted text is wrapped in these tags. A tag inside the text itself, in any case or
 # spacing and with or without attributes, is replaced, so the text can't close its block
 # early or open a new one.
-DELIMITERS = ("scenario", "diagnosis", "previous_answer", "validation_errors")
+DELIMITERS = (
+    "scenario",
+    "diagnosis",
+    "current_report",
+    "feedback",
+    "previous_answer",
+    "validation_errors",
+)
 _TAG = re.compile(r"<\s*/?\s*(?:" + "|".join(DELIMITERS) + r")\b[^>]*>", re.IGNORECASE)
 TAG_REPLACEMENT = "[tag removed]"
+
+# What the model answers with when it writes one section again.
+SECTION_MODELS: dict[ReportSection, type[BaseModel]] = {
+    ReportSection.HEALTH: HealthScores,
+    ReportSection.RISKS: RiskRegister,
+    ReportSection.RECOVERY_PLAN: RecoveryPlan,
+    ReportSection.STAKEHOLDER_UPDATES: StakeholderUpdates,
+    ReportSection.DECISION_MEMO: DecisionMemo,
+    ReportSection.RACI: RaciMatrix,
+}
 
 
 @dataclass(frozen=True)
@@ -47,6 +78,12 @@ class Prompts:
     diagnose: Prompt
     generate: Prompt
     repair: Prompt
+    regenerate: Prompt
+
+    @property
+    def pipeline(self) -> tuple[Prompt, ...]:
+        """The prompts behind a full run. Regeneration comes later, if at all."""
+        return (self.diagnose, self.generate, self.repair)
 
 
 def wrap(tag: str, text: str, attributes: dict[str, str] | None = None) -> str:
@@ -59,7 +96,7 @@ def wrap(tag: str, text: str, attributes: dict[str, str] | None = None) -> str:
 
 
 class LLMEngine:
-    """Runs both stages on one model. Implements `AnalysisEngine`."""
+    """Runs both stages on one model. Implements `AnalysisEngine` and `SectionRegenerator`."""
 
     def __init__(self, client: LLMClient, prompts: Prompts) -> None:
         """Use `client` for every call. The engine never creates a client itself."""
@@ -89,6 +126,40 @@ class LLMEngine:
             [_scenario_block(scenario), wrap("diagnosis", diagnosis.model_dump_json(indent=2))]
         )
         return self._ask(self._prompts.generate, user, Report, config.GENERATE_MAX_TOKENS)
+
+    def regenerate(
+        self,
+        scenario: Scenario,
+        diagnosis: Diagnosis,
+        report: Report,
+        section: ReportSection,
+        feedback: str,
+    ) -> Report:
+        """Return `report` with `section` written again, following the visitor's feedback.
+
+        The prompt tells the model which items are locked, but nothing here enforces it.
+        `ui.state` puts human-adjusted items back when it saves the result.
+
+        Raises:
+            LLMError: the call failed, or the answer was invalid after one repair.
+        """
+        user = "\n\n".join(
+            [
+                _scenario_block(scenario),
+                wrap("diagnosis", diagnosis.model_dump_json(indent=2)),
+                wrap("current_report", report.model_dump_json(indent=2)),
+                wrap("feedback", feedback, {"section": section.value}),
+            ]
+        )
+        answer = self._ask(
+            self._prompts.regenerate, user, SECTION_MODELS[section], config.REGENERATE_MAX_TOKENS
+        )
+        content = (
+            getattr(answer, section.value)
+            if isinstance(answer, RiskRegister | RaciMatrix)
+            else answer
+        )
+        return report.model_copy(update={section.value: content})
 
     def _ask(self, prompt: Prompt, user: str, model: type[Answer], max_tokens: int) -> Answer:
         schema = model.model_json_schema()

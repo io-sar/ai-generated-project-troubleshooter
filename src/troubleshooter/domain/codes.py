@@ -35,6 +35,17 @@ class EscalationLevel(StrEnum):
     STEERING = "steering"
 
 
+class ReportSection(StrEnum):
+    """The report's sections. Each value is the section's field name on `Report`."""
+
+    HEALTH = "health"
+    RISKS = "risks"
+    RECOVERY_PLAN = "recovery_plan"
+    STAKEHOLDER_UPDATES = "stakeholder_updates"
+    DECISION_MEMO = "decision_memo"
+    RACI = "raci"
+
+
 class RaciCode(StrEnum):
     RESPONSIBLE = "R"
     ACCOUNTABLE = "A"

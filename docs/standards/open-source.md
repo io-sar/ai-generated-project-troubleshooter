@@ -19,12 +19,12 @@ The repository is public as a portfolio piece and doesn't accept outside contrib
 ## Community health files
 - **Rule:** Provide README, LICENSE, `SECURITY.md`, and issue and pull request templates.
 - **Why:** These files answer the questions every visitor has.
-- **Status:** README, LICENSE and the templates exist. `SECURITY.md` is planned for M6 ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
+- **Status:** Done. README, LICENSE, the templates and `SECURITY.md` exist (M6, [#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
 
 ## Private vulnerability reporting
 - **Rule:** `SECURITY.md` explains how to report a vulnerability privately, and GitHub's private vulnerability reporting is enabled.
 - **Why:** Without a private channel, vulnerabilities get reported in public issues.
-- **Status:** Planned for M6 ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
+- **Status:** Done in M6 ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)). `SECURITY.md` explains it, and private reporting is enabled on GitHub.
 
 ## Public, predictable releases
 - **Rule:** Semantic Versioning, tagged releases (`v0.1.0`, `v1.0.0`) and GitHub release notes from the changelog.

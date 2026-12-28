@@ -9,6 +9,7 @@ A free, public web app that shows how a troubled project can be assessed and rec
 
 **Success criteria**
 - With no API key, a recruiter reaches a full report in **3 steps or fewer** (open the app, pick a sample, click Analyze) and **under 10 s**. Time runs from the Analyze click to the rendered report, on an awake deployed app.
+- In Live mode on the default model, the diagnosis appears within about **30 s** and the full report within about **90 s** of clicking Analyze. This is a soft target, checked in the manual smoke test, because speed depends on the visitor's provider and key. A progress display shows each stage while the visitor waits.
 - Each sample passes the review checklist in section 10.
 - The README contains an architecture diagram, the data flow, and links to prompts, tests and ADRs, and CI is green.
 - No secret is ever committed, logged or persisted, as shown by the canary key test in section 10.

@@ -19,6 +19,7 @@ CODE_SECTIONS: dict[str, type[StrEnum]] = {
     "raci": codes.RaciCode,
     "input_classification": codes.InputClassification,
     "badge": codes.ReportSource,
+    "report_section": codes.ReportSection,
 }
 
 

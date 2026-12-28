@@ -4,6 +4,7 @@ The responses here are built in the documented API shape, so every case is cover
 including those that can't be triggered on demand (refusals, rate limits, outages).
 """
 
+import contextlib
 import json
 import logging
 import traceback
@@ -15,6 +16,7 @@ import httpx2
 import pytest
 
 from troubleshooter.llm.anthropic_client import AnthropicClient, error_kind
+from troubleshooter.llm.base import Usage
 from troubleshooter.llm.errors import InvalidOutputError, LLMError, LLMErrorKind
 
 KEY = "sk-ant-test-0000"
@@ -261,3 +263,122 @@ def test_logs_the_error_kind_when_a_call_fails(caplog: pytest.LogCaptureFixture)
 
     assert "outcome=rate_limited" in caplog.text
     assert CANARY not in caplog.text
+
+
+# Key check
+
+
+MODEL_INFO = {
+    "type": "model",
+    "id": MODEL,
+    "display_name": "Claude Haiku 5.5",
+    "created_at": "2026-10-01T00:00:00Z",
+}
+
+
+def test_key_check_looks_up_the_model_and_spends_nothing() -> None:
+    sent: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(200, json=MODEL_INFO)
+
+    make_client(handler).check_access()
+
+    assert [(r.method, r.url.path) for r in sent] == [("GET", f"/v1/models/{MODEL}")]
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "kind"),
+    [
+        (401, api_error("authentication_error"), LLMErrorKind.INVALID_KEY),
+        (403, api_error("permission_error"), LLMErrorKind.MODEL_UNAVAILABLE),
+        (404, api_error("not_found_error"), LLMErrorKind.MODEL_UNAVAILABLE),
+        (429, api_error("rate_limit_error"), LLMErrorKind.RATE_LIMITED),
+        (500, api_error("api_error"), LLMErrorKind.PROVIDER_UNAVAILABLE),
+        (529, api_error("overloaded_error"), LLMErrorKind.PROVIDER_UNAVAILABLE),
+    ],
+)
+def test_key_check_failure_maps_to_its_kind(
+    status: int, body: dict[str, Any], kind: LLMErrorKind
+) -> None:
+    client = make_client(reply(status, body))
+
+    with pytest.raises(LLMError) as caught:
+        client.check_access()
+
+    assert caught.value.kind is kind
+    assert caught.value.__cause__ is None
+    assert CANARY not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("raised", "kind"),
+    [
+        (httpx2.ReadTimeout("read timed out"), LLMErrorKind.TIMEOUT),
+        (httpx2.ConnectError("connection refused"), LLMErrorKind.PROVIDER_UNAVAILABLE),
+    ],
+)
+def test_key_check_network_failure_maps_to_its_kind(raised: Exception, kind: LLMErrorKind) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise raised
+
+    with pytest.raises(LLMError) as caught:
+        make_client(handler).check_access()
+
+    assert caught.value.kind is kind
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "outcome"),
+    [(200, MODEL_INFO, "ok"), (401, api_error("authentication_error"), "invalid_key")],
+)
+def test_key_check_logs_metadata_only(
+    status: int, body: dict[str, Any], outcome: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="troubleshooter")
+    client = make_client(reply(status, body))
+
+    with contextlib.suppress(LLMError):
+        client.check_access()
+
+    assert f"key check provider=anthropic model={MODEL}" in caplog.text
+    assert f"outcome={outcome}" in caplog.text
+    assert KEY not in caplog.text
+    assert CANARY not in caplog.text
+
+
+# Usage
+
+
+def test_usage_starts_at_zero() -> None:
+    assert make_client(reply(200, message('{"score": 4}'))).usage() == Usage()
+
+
+def test_usage_sums_every_answered_call() -> None:
+    client = make_client(reply(200, message('{"score": 4}')))
+
+    call(client)
+    call(client)
+
+    assert client.usage() == Usage(input_tokens=240, output_tokens=80, calls=2)
+
+
+def test_usage_counts_a_truncated_answer_but_not_a_failed_call() -> None:
+    truncated = make_client(reply(200, message('{"sco', stop_reason="max_tokens")))
+    failed = make_client(reply(500, api_error("api_error")))
+
+    for client in (truncated, failed):
+        with pytest.raises(LLMError):
+            call(client)
+
+    assert truncated.usage() == Usage(input_tokens=120, output_tokens=40, calls=1)
+    assert failed.usage() == Usage()
+
+
+def test_key_check_uses_no_tokens() -> None:
+    client = make_client(reply(200, MODEL_INFO))
+
+    client.check_access()
+
+    assert client.usage() == Usage()

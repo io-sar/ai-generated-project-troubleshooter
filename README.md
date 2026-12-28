@@ -1,7 +1,7 @@
 # AI Project Troubleshooter
 A public web app that assesses a troubled project and produces a recovery pack: a health dashboard, a risk register, a six-week recovery plan, stakeholder updates, a decision memo and a RACI matrix. It shows my project and delivery judgment, and how I work with AI tools.
 
-**[Try the app](https://ai-troubleshooter-develop.streamlit.app/)**: pick a sample and click Analyze. No sign-up or key is needed. If the app has been asleep, it takes a minute to wake up.
+**[Try the app](https://ai-troubleshooter-develop.streamlit.app/)**: pick a sample and click Analyze. No sign-up or key is needed. If the app has been asleep, it takes a minute to wake up. This is the only address where I run the app, so don't enter an API key anywhere else.
 
 ![A sample report: my notes on what I changed, above the AI draft and my final version side by side](docs/images/example-report.png)
 
@@ -11,7 +11,7 @@ A public web app that assesses a troubled project and produces a recovery pack: 
 - Edit the risk register and the RACI, or override a health rating. The overall rating recalculates, and every change is marked as human-adjusted.
 - Copy a stakeholder update, or download the report as Markdown or as HTML ready to print.
 
-Each sample is a real recorded AI run, which I then reviewed and corrected. Live mode, where you analyze your own project with your own Claude API key, comes next (see the [roadmap](ROADMAP.md)).
+Each sample is a real recorded AI run, which I then reviewed and corrected. In Live mode, you analyze your own project with your own Claude API key.
 
 ## How this project is managed
 This project is run with the same delivery methods the app teaches, and the records are public:

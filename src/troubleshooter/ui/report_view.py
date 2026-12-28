@@ -15,7 +15,9 @@ from troubleshooter.domain.codes import (
     Dimension,
     EscalationLevel,
     HealthLabel,
+    InputClassification,
     RaciCode,
+    ReportSection,
     ReportSource,
 )
 from troubleshooter.domain.models import (
@@ -23,6 +25,8 @@ from troubleshooter.domain.models import (
     Diagnosis,
     DimensionHealth,
     HealthScores,
+    LiveRun,
+    LiveRunInfo,
     RaciRow,
     Report,
     Risk,
@@ -32,6 +36,7 @@ from troubleshooter.domain.models import (
     StakeholderUpdates,
 )
 from troubleshooter.domain.raci import codes_by_role, roles_in_order, rows_without_one_accountable
+from troubleshooter.domain.recording import recorded_with_default_model
 from troubleshooter.domain.scoring import (
     dimension_scores,
     label_for,
@@ -71,20 +76,10 @@ def render_badge(source: ReportSource) -> None:
     st.badge(t(f"badge.{source}"), color=_SOURCE_COLORS[source])
 
 
-def recorded_with_default_model(run: RunInfo) -> bool:
-    """Return True when the run used its provider's default model, which is the cheapest.
-
-    Samples recorded this way say so, so a reader knows the drafts come from the
-    lowest-cost model, chosen to keep the demo cheap to run.
-    """
-    choice = config.MODELS.get(run.provider)
-    return choice is not None and run.model == choice.default
-
-
 def render_report_header(sample: Sample) -> None:
     """Show the badge, the sample's title, its scenario and its key points."""
     render_badge(sample.badge)
-    if recorded_with_default_model(sample.run):
+    if recorded_with_default_model(sample.run, config.DEFAULT_MODELS):
         st.caption(t("badge.default_model_note", model=plain(sample.run.model)))
     st.header(sample.title, anchor=False)
     st.subheader(t("report.scenario"), anchor=False)
@@ -93,6 +88,14 @@ def render_report_header(sample: Sample) -> None:
         st.subheader(t("report.key_points"), anchor=False)
         pairs = key_points_with_coverage(sample.scenario.key_points, sample.covered_by)
         st.markdown("\n".join(key_point_line(point, where) for point, where in pairs))
+
+
+def render_live_header(run: LiveRun) -> None:
+    """Show the Live badge, a fixed title and the visitor's scenario as plain text."""
+    render_badge(ReportSource.LIVE)
+    st.header(t("live.report_title"), anchor=False)
+    st.subheader(t("report.scenario"), anchor=False)
+    st.text(run.scenario.text)
 
 
 def key_point_line(point: str, where: str | None) -> str:
@@ -108,19 +111,27 @@ def render_changes(sample: Sample) -> None:
     st.markdown(sample.changes)
 
 
-def render_short_result(sample: Sample) -> None:
+def render_short_result(diagnosis: Diagnosis, message: str | None = None) -> None:
     """Show the short result for a project that got no full report, such as a healthy one.
 
-    The diagnosis's summary and things to watch are the whole result, followed by the
-    author's note.
+    The diagnosis's summary and things to watch are the whole result. A sample adds the
+    author's note after it, with `render_changes`.
+
+    Args:
+        diagnosis: The stage 1 diagnosis to show.
+        message: Catalog text shown under the heading, such as what to do next.
     """
-    diagnosis = sample.diagnosis
     st.subheader(t(f"input_classification.{diagnosis.classification}"), anchor=False)
+    if message is not None:
+        st.info(message)
     st.markdown(plain(diagnosis.summary))
-    if diagnosis.things_to_watch:
-        st.markdown(f"**{t('short.things_to_watch')}**")
+    # Text that isn't about a project has nothing to watch, whatever the model listed.
+    off_topic = diagnosis.classification is InputClassification.OFF_TOPIC
+    if diagnosis.things_to_watch and not off_topic:
+        too_thin = diagnosis.classification is InputClassification.TOO_THIN
+        title = t("short.helpful_details" if too_thin else "short.things_to_watch")
+        st.markdown(f"**{title}**")
         st.markdown("\n".join(f"- {plain(item)}" for item in diagnosis.things_to_watch))
-    render_changes(sample)
 
 
 def render_comparison(sample: Sample, draft: Report, final: Report) -> None:
@@ -141,23 +152,38 @@ def render_comparison(sample: Sample, draft: Report, final: Report) -> None:
         render_report(final)
 
 
-def render_report(report: Report, *, editable: bool = False) -> None:
+def render_report(
+    report: Report,
+    *,
+    editable: bool = False,
+    after_section: Callable[[ReportSection], None] = lambda section: None,
+) -> None:
     """Show every report section, in reading order.
 
-    Pass `editable=True` only for the final version: the AI draft is never edited.
+    Args:
+        report: The report to show.
+        editable: True only for the final version: the AI draft is never edited.
+        after_section: Draws extra controls under each section, such as Live mode's
+            regenerate form.
     """
     render_health(report.health, editable=editable)
+    after_section(ReportSection.HEALTH)
     if editable:
         render_risk_editor(report.risks)
     else:
         render_risks(report.risks)
+    after_section(ReportSection.RISKS)
     render_recovery_plan(report)
+    after_section(ReportSection.RECOVERY_PLAN)
     render_stakeholder_updates(report.stakeholder_updates)
+    after_section(ReportSection.STAKEHOLDER_UPDATES)
     render_decision_memo(report.decision_memo)
+    after_section(ReportSection.DECISION_MEMO)
     if editable:
         render_raci_editor(report.raci)
     else:
         render_raci(report.raci)
+    after_section(ReportSection.RACI)
 
 
 def render_stakeholder_updates(updates: StakeholderUpdates) -> None:
@@ -229,7 +255,8 @@ def render_raci_editor(raci: list[RaciRow]) -> None:
     if applied:
         _apply_edits(
             lambda: state.save_raci_edits(raci_edits_from_grid(edited, roles)),
-            lambda field: t("raci.activity") if field == "activity" else field,
+            # Any other field is a role name, which is report text.
+            lambda field: t("raci.activity") if field == "activity" else plain(field),
         )
 
 
@@ -291,16 +318,22 @@ def _apply_edits(save: Callable[[], None], column_label: Callable[[str], str]) -
     st.rerun()
 
 
-def render_under_the_hood(report: Report | None, diagnosis: Diagnosis, run: RunInfo) -> None:
+def render_under_the_hood(
+    report: Report | None, diagnosis: Diagnosis, run: RunInfo | LiveRunInfo
+) -> None:
     """Show the numbers and data behind the result, for readers who want the detail.
 
     `report` is None for a project that got no full report, so there are no scores.
-    `run` says how a recorded sample was made, so a reader can trace it to the model and
-    prompts.
+    `run` says how a recorded sample or a Live run was made, so a reader can trace it to
+    the model and prompts.
     """
     with st.expander(t("hood.title")):
-        st.markdown(f"**{t('hood.engine')}:** {t('hood.sample_engine')}")
-        render_run(run)
+        if isinstance(run, RunInfo):
+            st.markdown(f"**{t('hood.engine')}:** {t('hood.sample_engine')}")
+            render_run(run)
+        else:
+            st.markdown(f"**{t('hood.engine')}:** {t('hood.live_engine')}")
+            render_live_run_info(run)
         if report is not None:
             render_scores(report.health)
         st.markdown(f"**{t('hood.signals')}**")
@@ -337,6 +370,28 @@ def render_run(run: RunInfo) -> None:
     st.markdown(f"**{t('hood.model')}:** {plain(run.model)}")
     st.markdown(f"**{t('hood.prompts')}:** {versions}")
     st.markdown(f"**{t('hood.recorded')}:** {run.recorded_on.strftime(t('hood.date_format'))}")
+
+
+def render_live_run_info(run: LiveRunInfo) -> None:
+    """Show the model, prompt versions, time, latency per stage and tokens of a Live run."""
+    versions = ", ".join(
+        t("hood.prompt_version", prompt=plain(prompt_id), version=plain(version))
+        for prompt_id, version in sorted(run.prompt_versions.items())
+    )
+    diagnose = run.diagnose_ms / 1000
+    latency = (
+        t("hood.latency_diagnose_only", diagnose=diagnose)
+        if run.generate_ms is None
+        else t("hood.latency_stages", diagnose=diagnose, generate=run.generate_ms / 1000)
+    )
+    st.markdown(f"**{t('hood.model')}:** {plain(run.model)}")
+    st.markdown(f"**{t('hood.prompts')}:** {versions}")
+    st.markdown(f"**{t('hood.ran_at')}:** {run.ran_at.strftime(t('hood.time_format'))}")
+    st.markdown(f"**{t('hood.latency')}:** {latency}")
+    tokens = t("hood.token_counts", input=run.input_tokens, output=run.output_tokens)
+    st.markdown(f"**{t('hood.tokens')}:** {tokens}")
+    if run.regenerations:
+        st.markdown(f"**{t('hood.regenerations')}:** {run.regenerations}")
 
 
 def render_health(health: HealthScores, *, editable: bool = False) -> None:
@@ -514,9 +569,9 @@ def _label_badge(label: HealthLabel) -> str:
     return f":{_LABEL_COLORS[label]}-badge[{t(f'health_label.{label}')}]"
 
 
-def render_downloads(sample: Sample, report: Report, generated_at: datetime) -> None:
-    """Offer the final version, with the visitor's edits, as Markdown and print-ready HTML."""
-    data = ExportInput(
+def sample_export(sample: Sample, report: Report, generated_at: datetime) -> ExportInput:
+    """Return what a sample's export shows: its final version, with the visitor's edits."""
+    return ExportInput(
         report=report,
         title=sample.title,
         source=sample.badge,
@@ -525,16 +580,31 @@ def render_downloads(sample: Sample, report: Report, generated_at: datetime) -> 
         changes=TrustedMarkdown(sample.changes),
         covered_by=tuple(sample.covered_by),
     )
+
+
+def live_export(run: LiveRun, report: Report, generated_at: datetime) -> ExportInput:
+    """Return what a Live run's export shows: the AI's report, with the visitor's edits."""
+    return ExportInput(
+        report=report,
+        title=t("live.report_title"),
+        source=ReportSource.LIVE,
+        scenario=run.scenario,
+        generated_at=generated_at,
+    )
+
+
+def render_downloads(data: ExportInput, file_stem: str) -> None:
+    """Offer the report as Markdown and print-ready HTML, named `<file_stem>-report.*`."""
     markdown_column, html_column = st.columns(2)
     markdown_column.download_button(
         t("export.download_markdown"),
         data=render_markdown(data),
-        file_name=f"{sample.id}-report.md",
+        file_name=f"{file_stem}-report.md",
         mime="text/markdown",
     )
     html_column.download_button(
         t("export.download_html"),
         data=render_html(data),
-        file_name=f"{sample.id}-report.html",
+        file_name=f"{file_stem}-report.html",
         mime="text/html",
     )

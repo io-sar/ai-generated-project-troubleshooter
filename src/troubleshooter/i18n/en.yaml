@@ -54,9 +54,56 @@ how:
     ci: CI checks
     repo: Full source code on GitHub
 
+mode:
+  label: Mode
+  demo: Samples (no key needed)
+  live: Live AI (your own key)
+
 analyze:
   sample_label: Sample scenario
   button: Analyze
+
+live:
+  provider_label: AI provider
+  model_label: Model
+  project_type_label: Project type
+  key_label: API key
+  key_notice: >-
+    The only official copy of this app runs at **{app_address}**. If your address bar shows
+    anything else, don't enter your key. Your key stays in this browser session only and is
+    never stored or logged, and you can [check the code]({repo_url}). Use a temporary key
+    with a low spending limit, and delete it when you're done.
+  key_help: >-
+    A Claude Pro or Max subscription doesn't include an API key. API use is set up and
+    billed separately: [create a key]({url}).
+  needs_key: Enter your API key above first.
+  check_button: Check key
+  checking: Checking your key…
+  check_ok: Your key works with this model. Checking it cost nothing.
+  report_title: Your project
+  analyze_button: Analyze
+  running: Analyzing your project…
+  step_key: Checking your key
+  step_diagnose: Diagnosing the project (1 of 2)
+  step_generate: Writing the report (2 of 2)
+  done: Done
+  report_missing: >-
+    The diagnosis is ready, but the full report couldn't be written. You can retry just
+    the report; the diagnosis is kept.
+  retry_button: Retry the report
+  step_regenerate: "Rewriting the {section}"
+  scenario_label: Describe your project
+  scenario_notice: >-
+    Don't paste confidential information. Your text is sent to {provider} to write the
+    analysis.
+
+provider:
+  anthropic: Claude (Anthropic)
+
+model:
+  claude-haiku-5-5: Claude Haiku 5.5 (lowest cost)
+  claude-sonnet-5-5: Claude Sonnet 5.5
+  claude-opus-5-5: Claude Opus 5.5 (highest cost)
 
 report:
   scenario: Scenario
@@ -152,6 +199,15 @@ hood:
   title: Under the hood
   engine: Engine
   sample_engine: Stored sample
+  live_engine: Live AI
+  ran_at: Run at
+  time_format: "%Y-%m-%d %H:%M UTC"
+  latency: Time taken
+  latency_stages: "diagnosis {diagnose:.1f} s, report {generate:.1f} s"
+  latency_diagnose_only: "diagnosis {diagnose:.1f} s"
+  tokens: Tokens
+  token_counts: "{input:,} in, {output:,} out"
+  regenerations: Sections regenerated
   model: Model
   prompts: Prompt versions
   prompt_version: "{prompt} {version}"
@@ -168,10 +224,50 @@ hood:
 
 short:
   things_to_watch: Things to watch
+  helpful_details: Details that would help
+  message:
+    healthy: >-
+      No material problems found, so there's no recovery pack. Here is a short summary and
+      what to keep an eye on.
+    too_thin: >-
+      There isn't enough detail for a reliable report. Add facts such as dates, budget,
+      scope changes, quality problems and how stakeholders feel, then click Analyze again.
+    off_topic: >-
+      This doesn't look like a project. Describe a real or made-up project: its goal, its
+      timeline and what is going wrong, then click Analyze again.
 
 errors:
   sample_not_found: That sample doesn't exist. Pick one from the list below.
   no_samples: The samples can't be loaded right now. Please try again later.
+  llm:
+    invalid_key: >-
+      The provider didn't accept this key. Check that you copied all of it, and that it
+      hasn't been deleted.
+    wrong_provider_key: >-
+      This looks like another provider's key. Paste a Claude API key, which starts with
+      sk-ant-.
+    no_credit: >-
+      This key has no credit left, or has reached its spending limit. Add credit or raise
+      the limit with your provider, then try again.
+    rate_limited: >-
+      This key has reached its provider's rate limit. Wait a minute and try again.
+    model_unavailable: >-
+      This key can't use the chosen model. Pick another model, or check your account's
+      access with your provider.
+    timeout: The provider took too long to answer. Please try again.
+    refusal: The model declined to answer this text. Try rewording your scenario.
+    truncated: >-
+      The answer was too long and got cut off. Please try again, or shorten your scenario.
+    provider_unavailable: >-
+      The provider can't be reached right now. Please try again in a few minutes.
+    request_rejected: >-
+      The provider rejected the app's request. This is a problem in the app, not with your
+      key. Please try again later.
+    invalid_answer: >-
+      The model's answer didn't fit the report format, even after one retry. Please try
+      again.
+    unexpected: >-
+      Something went wrong in the app. This isn't a problem with your key. Please try again.
 
 project_type:
   software_delivery: Software delivery
@@ -204,6 +300,29 @@ badge:
     Recorded with {model}, the app's default and lowest-cost model, to keep the demo's
     running cost low. Larger models usually give stronger first drafts. The author's
     corrections and notes are shown with each sample.
+
+# Used inside sentences, so these start in lower case.
+report_section:
+  health: health dashboard
+  risks: risk register
+  recovery_plan: recovery plan
+  stakeholder_updates: stakeholder updates
+  decision_memo: decision memo
+  raci: RACI matrix
+
+regenerate:
+  title: "Regenerate the {section} with feedback"
+  label: "What should change in the {section}?"
+  help: >-
+    The AI rewrites this section only and keeps human-adjusted items as they are. Apply any
+    table edits first, or they will be lost.
+  button: Regenerate
+  empty: Say what should change, then click Regenerate.
+  outdated: >-
+    This section may be out of date, because it was written before the latest {sources}.
+    To update it, regenerate it with feedback such as: “{suggestion}”
+  suggestion: "Update this to match the latest {sources}."
+  dismiss: "Looks fine: keep the {section}"
 
 input_classification:
   troubled: Troubled project

@@ -1,7 +1,7 @@
 from typing import Any
 
 from troubleshooter import config
-from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.llm.base import LLMClient, Provider, Usage
 
 
 class FakeClient:
@@ -17,6 +17,12 @@ class FakeClient:
         self.calls.append((system, user, schema, max_tokens))
         return self.answer
 
+    def check_access(self) -> None:
+        self.calls.append(("check_access", "", {}, 0))
+
+    def usage(self) -> Usage:
+        return Usage()
+
 
 def test_provider_codes_are_stable() -> None:
     assert [provider.value for provider in Provider] == ["anthropic"]
@@ -31,6 +37,7 @@ def test_a_fake_client_meets_the_protocol() -> None:
     client: LLMClient = fake
 
     answer = client.complete_structured("system", "user", {"type": "object"}, 100)
+    client.check_access()
 
     assert answer == {"ok": True}
-    assert fake.calls == [("system", "user", {"type": "object"}, 100)]
+    assert fake.calls == [("system", "user", {"type": "object"}, 100), ("check_access", "", {}, 0)]

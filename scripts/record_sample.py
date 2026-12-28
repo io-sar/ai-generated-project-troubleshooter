@@ -15,7 +15,6 @@ every file before anything is saved.
 import argparse
 import logging
 import sys
-from dataclasses import fields
 from datetime import date
 from pathlib import Path
 
@@ -47,13 +46,11 @@ def record(engine: LLMEngine, scenario: Scenario) -> tuple[Diagnosis, Report | N
 def run_info(
     provider: Provider, model: str, prompts: Prompts, on: date, root: Path = config.PROMPTS_DIR
 ) -> RunInfo:
-    """Describe the run: the provider, model, and every prompt version the engine had.
+    """Describe the run: the provider, model, and the pipeline's prompt versions.
 
     Each prompt file's fingerprint is kept too, so a later edit to it can be caught.
     """
-    versions = {
-        getattr(prompts, f.name).id: getattr(prompts, f.name).version for f in fields(prompts)
-    }
+    versions = {prompt.id: prompt.version for prompt in prompts.pipeline}
     return RunInfo(
         provider=provider.value,
         model=model,

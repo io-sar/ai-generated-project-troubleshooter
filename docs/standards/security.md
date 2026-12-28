@@ -35,7 +35,7 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 ## Dependency hygiene
 - **Rule:** Pin dependencies with `uv.lock` and the exported `requirements.txt`. Scan for known vulnerabilities in CI, and automate update pull requests.
 - **Why:** Most code you ship is other people's code.
-- **Status:** Pinning is Enforced (`uv sync --locked`, the `requirements.txt` check). Vulnerability scanning and Dependabot are planned for M6 ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
+- **Status:** Pinning is Enforced (`uv sync --locked`, the `requirements.txt` check). Vulnerability scanning is Enforced: CI runs `uv audit` on every push and weekly. Dependabot opens weekly update pull requests for `uv` and GitHub Actions ([#69](https://github.com/io-sar/ai-generated-project-troubleshooter/issues/69)).
 
 ## Threat modelling
 - **Rule:** Before Live mode handles visitor keys and free text, write a short threat model (STRIDE) covering key handling, prompt injection and the HTML export, and record the mitigations.
@@ -45,4 +45,4 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 ## Credential rotation and leak response
 - **Rule:** Record who owns each key and where it is set, never its value. Rotate a key at once on any suspected exposure. Keep a short leak runbook: revoke, replace, check the provider's usage logs, record what happened. Set a spending limit on every paid API key.
 - **Why:** Scanning reduces leaks but doesn't undo one. Fast revocation limits the damage, and a spending limit caps the cost of a leaked paid key.
-- **Status:** Planned for M6 (see docs/standards-adoption.md). The app itself holds no key; this covers the author's key used by the local scripts.
+- **Status:** The leak runbook is in [SECURITY.md](../../SECURITY.md) (M6). Confirming the author's spending limit is still open (see docs/standards-adoption.md). The app itself holds no key; this covers the author's key used by the local scripts.

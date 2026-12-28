@@ -4,6 +4,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Weekly, so a new advisory against a locked dependency shows up even with no pushes.
+  schedule:
+    - cron: "0 6 * * 1"
 
 permissions:
   contents: read
@@ -14,11 +17,10 @@ jobs:
     name: Lint, types, imports and tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Installs uv and the Python version in .python-version.
-      # setup-uv publishes exact tags only, with no moving major tag.
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
       # --locked fails if uv.lock is out of step with pyproject.toml.
       - name: Install dependencies
@@ -50,12 +52,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Full history, so every commit in the push or pull request is scanned.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Report in the job log only; posting PR comments would need write access.
           GITLEAKS_ENABLE_COMMENTS: false
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The same uv version as pre-commit, because `uv audit` is still a preview command.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+
+      # Checks every locked package, dev tools included, against the OSV database.
+      # GHSA-rr9w-vmjp-9cg9: Pillow ImageMath crash, no fix released yet. The app never uses
+      # ImageMath or opens visitors' images. The ignore lapses once a fix exists.
+      - name: Audit uv.lock
+        run: >-
+          uv audit --locked --preview-features audit-command
+          --ignore-until-fixed GHSA-rr9w-vmjp-9cg9

@@ -14,6 +14,7 @@ from troubleshooter.engines.prompts import prompt_fingerprint
 from troubleshooter.engines.sample_engine import (
     SampleEngine,
     SampleFormatError,
+    SampleHasNoReportError,
     SampleNotFoundError,
     list_sample_ids,
     list_samples_in_review,
@@ -339,7 +340,7 @@ def test_engine_has_no_draft_for_a_healthy_sample(tmp_path: Path) -> None:
     write_healthy_sample(tmp_path)
     sample = load_sample(tmp_path, "steady")
 
-    with pytest.raises(LookupError, match="steady"):
+    with pytest.raises(SampleHasNoReportError, match="steady"):
         SampleEngine(sample).generate(sample.scenario, sample.diagnosis)
 
 

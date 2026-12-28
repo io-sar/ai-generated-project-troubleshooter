@@ -38,6 +38,10 @@ class SampleFormatError(ValueError):
     """A sample's files are missing or don't match the schema."""
 
 
+class SampleHasNoReportError(LookupError):
+    """The sample has no report, because its project needed none, such as a healthy one."""
+
+
 class SampleEngine:
     """Replays a stored run. Implements `AnalysisEngine`.
 
@@ -57,10 +61,11 @@ class SampleEngine:
         """Return the stored AI draft.
 
         Raises:
-            LookupError: the sample has no draft, because its project needed no report.
+            SampleHasNoReportError: the sample has no draft, because its project needed no
+                report.
         """
         if self._sample.draft is None:
-            raise LookupError(f"Sample {self._sample.id!r} has no report")
+            raise SampleHasNoReportError(f"Sample {self._sample.id!r} has no report")
         return self._sample.draft
 
 

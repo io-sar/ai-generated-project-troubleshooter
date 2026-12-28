@@ -8,6 +8,7 @@ from typing import Any, Literal
 import anthropic
 from anthropic.types import Message, MessageParam, OutputConfigParam
 
+from troubleshooter.llm.base import Usage
 from troubleshooter.llm.errors import InvalidOutputError, LLMError, LLMErrorKind
 from troubleshooter.llm.schema import portable_schema
 
@@ -38,6 +39,7 @@ class AnthropicClient:
         self._sdk = sdk
         self._model = model
         self._effort = effort
+        self._usage = Usage()
 
     def complete_structured(
         self, system: str, user: str, schema: dict[str, Any], max_tokens: int
@@ -62,14 +64,47 @@ class AnthropicClient:
             self._log(started, kind.value)
             raise LLMError(kind) from None
         self._log(started, message.stop_reason or "unknown", message)
+        self._count(message)
         return _answer(message)
 
-    def _log(self, started: float, outcome: str, message: Message | None = None) -> None:
+    def usage(self) -> Usage:
+        """Return the tokens used so far. See `LLMClient.usage`."""
+        return self._usage
+
+    def _count(self, message: Message) -> None:
+        self._usage = Usage(
+            input_tokens=self._usage.input_tokens + message.usage.input_tokens,
+            output_tokens=self._usage.output_tokens + message.usage.output_tokens,
+            calls=self._usage.calls + 1,
+        )
+
+    def check_access(self) -> None:
+        """Look up the model with the key. See `LLMClient.check_access`.
+
+        Reading a model's details is free, and fails the same way a call would for a bad
+        key (401) or a model the key can't use (403 or 404).
+        """
+        started = time.monotonic()
+        try:
+            self._sdk.models.retrieve(self._model)
+        except anthropic.AnthropicError as error:
+            kind = error_kind(error, self._sdk.api_key)
+            self._log(started, kind.value, call="key check")
+            raise LLMError(kind) from None
+        self._log(started, "ok", call="key check")
+
+    def _log(
+        self,
+        started: float,
+        outcome: str,
+        message: Message | None = None,
+        call: str = "model call",
+    ) -> None:
         # Metadata only: never the key, the prompt or the answer.
         usage = message.usage if message else None
         logger.info(
-            "model call provider=%s model=%s latency_ms=%d input_tokens=%s "
-            "output_tokens=%s outcome=%s",
+            "%s provider=%s model=%s latency_ms=%d input_tokens=%s output_tokens=%s outcome=%s",
+            call,
             PROVIDER,
             self._model,
             (time.monotonic() - started) * 1000,

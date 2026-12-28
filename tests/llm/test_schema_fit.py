@@ -13,10 +13,12 @@ import pytest
 from pydantic import BaseModel
 
 from troubleshooter.domain.models import Diagnosis, Report
+from troubleshooter.engines.llm_engine import SECTION_MODELS
 from troubleshooter.llm.schema import portable_schema
 
-# Stage 1 returns a Diagnosis and stage 2 a Report. Nothing else goes to the LLM as a schema.
-LLM_OUTPUT_MODELS: list[type[BaseModel]] = [Diagnosis, Report]
+# Stage 1 returns a Diagnosis, stage 2 a Report, and regeneration one section. Nothing else
+# goes to the LLM as a schema.
+LLM_OUTPUT_MODELS: list[type[BaseModel]] = [Diagnosis, Report, *SECTION_MODELS.values()]
 
 # Keywords both providers accept. Anything else in a schema fails the test.
 ALLOWED_KEYWORDS = {

@@ -22,7 +22,7 @@ On-demand reference: not loaded automatically. The short rules Claude follows ar
 ## Pinned models and traceable outputs
 - **Rule:** Model IDs are exact snapshots in `config.py`, never `-latest` aliases. Each report records the prompt version and the model that produced it.
 - **Why:** Behaviour changes stay traceable and reproducible.
-- **Status:** Model IDs are pinned in `config.py` and a test rejects `-latest` aliases (M4). Recorded samples keep their model and prompt versions in `run.json` (M4, #54); showing them in "Under the hood" is planned for M5, and Live reports follow in M6.
+- **Status:** Model IDs are pinned in `config.py` and a test rejects `-latest` aliases (M4). Recorded samples keep their model and prompt versions in `run.json` (M4, #54); "Under the hood" shows them for samples (M5) and for Live reports (M6).
 
 ## Synchronous model calls
 - **Rule:** Calls run synchronously in the Streamlit run behind a progress display, each with a timeout.
