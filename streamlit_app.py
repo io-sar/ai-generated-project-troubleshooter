@@ -24,7 +24,6 @@ page = st.navigation(
         st.Page(config.HOW_BUILT_PAGE, title=t("nav.how_built")),
     ]
 )
-update_link()
 render_about_sidebar()
 render_language_switch(busy=state.pending_live_action() is not None)
 try:
@@ -33,3 +32,4 @@ except Exception as error:
     # Streamlit would log the full traceback, whose message can hold the visitor's text.
     log_unexpected("Page", error)
     st.error(t("errors.unexpected"))
+update_link()

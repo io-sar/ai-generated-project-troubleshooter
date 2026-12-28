@@ -217,6 +217,79 @@ def elapsed_ms(started: float) -> int:
     return round((time.monotonic() - started) * 1000)
 
 
+def show_live_mode() -> None:
+    """Draw the Live form, do the pending action if there is one, and show the result."""
+    action = state.pending_live_action()
+    request = render_live_form(check_key, busy=action is not None)
+    if action is not None:
+        run_live_action(action, request)
+    render_live_result(state.shown_live_run(), state.live_error())
+
+
+def show_samples() -> None:
+    """Draw the sample picker and the report of the chosen sample."""
+    samples = available_samples()
+    if not samples:
+        st.error(t("errors.no_samples"))
+        return
+
+    requested = st.query_params.get("sample")
+    if requested is not None and requested not in samples:
+        st.warning(t("errors.sample_not_found"))
+
+    ids = list(samples)
+    chosen = st.selectbox(
+        t("analyze.sample_label"),
+        ids,
+        index=ids.index(requested) if requested in samples else 0,
+        format_func=lambda sample_id: samples[sample_id].title,
+        # Without a key, the translated label is the widget's identity, so a language switch
+        # would reset the choice.
+        key="sample",
+    )
+
+    if st.button(t("analyze.button"), type="primary"):
+        state.show_sample(samples[chosen])
+        st.query_params["sample"] = chosen
+    elif requested in samples:
+        shown = state.shown_sample()
+        if shown is None or shown.id != requested:
+            state.show_sample(samples[requested])
+
+    shown = state.shown_sample()
+    report = state.shown_report()
+    if shown is not None:
+        st.divider()
+        render_report_header(shown)
+    if shown is not None and (report is None or shown.draft is None):
+        # A project that needed no full report, such as a healthy one, gets a short result.
+        render_short_result(shown.diagnosis)
+        render_changes(shown)
+        render_under_the_hood(None, shown.diagnosis, shown.run)
+        st.page_link(config.HOW_BUILT_PAGE, label=t("how.link"))
+    elif shown is not None and report is not None and shown.draft is not None:
+        view = st.segmented_control(
+            t("view.label"),
+            ["final", "compare"],
+            default="final",
+            required=True,
+            format_func=lambda option: t(f"view.{option}"),
+            key="report_view",
+        )
+        # The final version, with the visitor's edits, is the main report and the only one they
+        # can edit; the AI draft is there to compare.
+        if view == "compare":
+            render_comparison(shown, shown.draft, report)
+        else:
+            # Edits are kept only in this session, never on disk, so say so before any editor.
+            st.warning(t("edit.refresh_warning"))
+            render_report(report, editable=True)
+        render_downloads(sample_export(shown, report, datetime.now(UTC)), file_stem=shown.id)
+        render_under_the_hood(report, shown.diagnosis, shown.run)
+        # After the report, so a reader sees the result first and the build story last.
+        st.page_link(config.HOW_BUILT_PAGE, label=t("how.link"))
+
+
 st.title(t("app.title"))
 st.caption(t("app.version", version=troubleshooter.__version__))
 
@@ -228,71 +301,9 @@ mode = st.segmented_control(
     format_func=lambda option: t(f"mode.{option}"),
     key="mode",
 )
+# The page ends normally, without st.stop(), because `update_link` runs after it and Streamlit
+# ignores address changes once a run has been stopped.
 if mode == "live":
-    action = state.pending_live_action()
-    request = render_live_form(check_key, busy=action is not None)
-    if action is not None:
-        run_live_action(action, request)
-    render_live_result(state.shown_live_run(), state.live_error())
-    st.stop()
-
-samples = available_samples()
-if not samples:
-    st.error(t("errors.no_samples"))
-    st.stop()
-
-requested = st.query_params.get("sample")
-if requested is not None and requested not in samples:
-    st.warning(t("errors.sample_not_found"))
-
-ids = list(samples)
-chosen = st.selectbox(
-    t("analyze.sample_label"),
-    ids,
-    index=ids.index(requested) if requested in samples else 0,
-    format_func=lambda sample_id: samples[sample_id].title,
-    # Without a key, the translated label is the widget's identity, so a language switch
-    # would reset the choice.
-    key="sample",
-)
-
-if st.button(t("analyze.button"), type="primary"):
-    state.show_sample(samples[chosen])
-    st.query_params["sample"] = chosen
-elif requested in samples:
-    shown = state.shown_sample()
-    if shown is None or shown.id != requested:
-        state.show_sample(samples[requested])
-
-shown = state.shown_sample()
-report = state.shown_report()
-if shown is not None:
-    st.divider()
-    render_report_header(shown)
-if shown is not None and (report is None or shown.draft is None):
-    # A project that needed no full report, such as a healthy one, gets a short result.
-    render_short_result(shown.diagnosis)
-    render_changes(shown)
-    render_under_the_hood(None, shown.diagnosis, shown.run)
-    st.page_link(config.HOW_BUILT_PAGE, label=t("how.link"))
-elif shown is not None and report is not None and shown.draft is not None:
-    view = st.segmented_control(
-        t("view.label"),
-        ["final", "compare"],
-        default="final",
-        required=True,
-        format_func=lambda option: t(f"view.{option}"),
-        key="report_view",
-    )
-    # The final version, with the visitor's edits, is the main report and the only one they
-    # can edit; the AI draft is there to compare.
-    if view == "compare":
-        render_comparison(shown, shown.draft, report)
-    else:
-        # Edits are kept only in this session, never on disk, so say so before any editor.
-        st.warning(t("edit.refresh_warning"))
-        render_report(report, editable=True)
-    render_downloads(sample_export(shown, report, datetime.now(UTC)), file_stem=shown.id)
-    render_under_the_hood(report, shown.diagnosis, shown.run)
-    # After the report, so a reader sees the result first and the build story last.
-    st.page_link(config.HOW_BUILT_PAGE, label=t("how.link"))
+    show_live_mode()
+else:
+    show_samples()
