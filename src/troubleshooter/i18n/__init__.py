@@ -8,6 +8,8 @@ every visitor. Streamlit runs each visitor's script in its own thread, so settin
 language there can't change it for anyone else.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import StrEnum
 from functools import cache
@@ -37,6 +39,16 @@ def set_language(language: Language) -> None:
 def current_language() -> Language:
     """Return the language `t()` uses here."""
     return _language.get()
+
+
+@contextmanager
+def using_language(language: Language) -> Iterator[None]:
+    """Use `language` inside the ``with`` block, then go back to the one before."""
+    token = _language.set(language)
+    try:
+        yield
+    finally:
+        _language.reset(token)
 
 
 def t(key: str, **params: Any) -> str:

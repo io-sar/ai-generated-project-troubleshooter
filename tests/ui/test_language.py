@@ -1,5 +1,6 @@
 """The language switch and the `lang` part of shared links."""
 
+from collections.abc import Callable
 from contextvars import copy_context
 from pathlib import Path
 from typing import Any
@@ -9,9 +10,15 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from troubleshooter import config
-from troubleshooter.i18n import Language, current_language, set_language, t
+from troubleshooter.export.renderer import ExportInput, render_html, render_markdown
+from troubleshooter.i18n import Language, current_language, set_language, t, using_language
 from troubleshooter.llm import factory
 from troubleshooter.llm.base import LLMClient, Provider
+from troubleshooter.ui import report_view
+
+from .test_live_run import DIAGNOSIS, REPORT, FakeProvider, analyze, fake, live_app
+
+__all__ = ["fake"]  # a fixture, used by name
 
 APP = Path(__file__).parents[2] / "streamlit_app.py"
 # Same reason as in test_app.py: the first run can be slow on a cold CI machine.
@@ -37,7 +44,11 @@ def run_app(**link: str) -> AppTest:
 
 
 def switch(app: AppTest, language: Language) -> AppTest:
-    return app.segmented_control(key="language").set_value(language.value).run()
+    # AppTest formats dropdown options here, not in the app, so it needs the shown language.
+    shown = Language(str(app.segmented_control(key="language").value))
+    app.segmented_control(key="language").set_value(language.value)
+    with using_language(shown):
+        return app.run()
 
 
 def link_language(app: AppTest) -> str | None:
@@ -47,6 +58,27 @@ def link_language(app: AppTest) -> str | None:
 
 def labels(app: AppTest) -> list[str]:
     return [button.label for button in app.button]
+
+
+@pytest.fixture
+def downloads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The files each run offers, newest last. AppTest can't read them, so wrap the renderers."""
+    files: list[str] = []
+
+    def spy(render: Callable[[ExportInput], str]) -> Callable[[ExportInput], str]:
+        def keep(data: ExportInput) -> str:
+            files.append(render(data))
+            return files[-1]
+
+        return keep
+
+    monkeypatch.setattr(report_view, "render_markdown", spy(render_markdown))
+    monkeypatch.setattr(report_view, "render_html", spy(render_html))
+    return files
+
+
+def infos(app: AppTest) -> list[str]:
+    return [info.value for info in app.info]
 
 
 def test_starts_in_english_with_no_language_in_the_link() -> None:
@@ -153,14 +185,55 @@ def test_everything_typed_in_the_live_form_survives_a_switch() -> None:
     app.text_input[0].input(KEY).run()
     app.text_area(key="live_scenario").input(SCENARIO).run()
 
+    for language in (Language.EL, Language.EN):
+        switch(app, language)
+
+        assert not app.exception
+        assert app.segmented_control(key="mode").value == "live"
+        assert app.selectbox(key="live_model").value == model
+        assert app.selectbox(key="live_project_type").value == project_type
+        assert app.text_input[0].value == KEY
+        assert app.text_area(key="live_scenario").value == SCENARIO
+
+
+def test_a_switch_sends_the_browser_the_new_label_of_each_choice() -> None:
+    """A browser holds a choice by its label, and sends that label back on the next action.
+
+    If it kept the old language's label, the app wouldn't recognise it and would silently go
+    back to the first option. AppTest never holds an old label, so check what is sent.
+    """
+    app = run_app()
+    app.segmented_control(key="mode").set_value("live").run()
+    model = config.MODELS["anthropic"].all[-1]
+    app.selectbox(key="live_model").set_value(model).run()
+    app.selectbox(key="live_project_type").select_index(2).run()
+    project_type = app.selectbox(key="live_project_type").value
+
+    switch(app, Language.EL)
+
+    for key, label in (
+        ("live_model", greek(f"model.{model}")),
+        ("live_project_type", greek(f"project_type.{project_type}")),
+    ):
+        sent = app.selectbox(key=key).proto
+        assert sent.set_value
+        assert sent.raw_value == label
+
+
+def test_the_health_label_choice_is_drawn_afresh_after_a_switch() -> None:
+    app = run_app(sample=SAMPLE)
+
+    def label_box() -> Any:
+        return next(b for b in app.selectbox if b.key and "health_scope_label" in b.key)
+
+    # Read now: a widget looks its value up in the session, which the switch changes.
+    key, value = label_box().key, label_box().value
+
     switch(app, Language.EL)
 
     assert not app.exception
-    assert app.segmented_control(key="mode").value == "live"
-    assert app.selectbox(key="live_model").value == model
-    assert app.selectbox(key="live_project_type").value == project_type
-    assert app.text_input[0].value == KEY
-    assert app.text_area(key="live_scenario").value == SCENARIO
+    assert label_box().key != key, "a new key, so the browser drops the old label"
+    assert label_box().value == value
 
 
 def test_the_switch_is_off_during_a_live_run(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,3 +252,60 @@ def test_the_switch_is_off_during_a_live_run(monkeypatch: pytest.MonkeyPatch) ->
 
     assert [status.label for status in app.status] == [t("live.running")]
     assert app.segmented_control(key="language").disabled
+
+
+@pytest.mark.parametrize("sample", [SAMPLE, "rostering"])
+def test_samples_say_they_are_in_english_only_in_greek(sample: str) -> None:
+    app = run_app(sample=sample)
+    assert t("notice.sample_language") not in infos(app)
+
+    switch(app, Language.EL)
+
+    assert greek("notice.sample_language") in infos(app)
+
+
+def test_sample_downloads_stay_fully_english_in_greek(downloads: list[str]) -> None:
+    run_app(sample=SAMPLE, lang="el")
+
+    assert len(downloads) == 2
+    for file in downloads:
+        assert t("risks.title") in file
+        assert greek("risks.title") not in file
+
+
+def test_a_live_analysis_keeps_its_language_after_a_switch(
+    fake: FakeProvider, downloads: list[str]
+) -> None:
+    fake.replies = [DIAGNOSIS, REPORT]
+    app = analyze(live_app())
+    assert not infos_about_language(app)
+
+    switch(app, Language.EL)
+
+    assert not app.exception
+    assert infos_about_language(app) == [
+        greek("notice.live_language", written_in="αγγλικά", selected="ελληνικά")
+    ]
+    for file in downloads[-2:]:
+        assert t("live.report_title") in file
+        assert greek("live.report_title") not in file
+        assert greek("risks.title") not in file
+
+    switch(app, Language.EN)
+    assert not infos_about_language(app)
+
+
+def test_a_short_live_result_gets_the_notice_too(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS | {"classification": "healthy"}]
+    app = analyze(live_app())
+
+    switch(app, Language.EL)
+
+    assert len(infos_about_language(app)) == 1
+
+
+def infos_about_language(app: AppTest) -> list[str]:
+    """Return the Live language notices shown, whichever languages they name."""
+    names = {"written_in": "|", "selected": "|"}
+    starts = [t("notice.live_language", **names), greek("notice.live_language", **names)]
+    return [i for i in infos(app) if i.startswith(tuple(s.split("|")[0] for s in starts))]

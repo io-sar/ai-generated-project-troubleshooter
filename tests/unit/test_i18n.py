@@ -10,7 +10,7 @@ import yaml
 
 import troubleshooter.i18n
 from troubleshooter.domain import codes
-from troubleshooter.i18n import Language, current_language, keys, set_language, t
+from troubleshooter.i18n import Language, current_language, keys, set_language, t, using_language
 
 CATALOG_DIR = Path(troubleshooter.i18n.__file__).parent
 
@@ -155,5 +155,13 @@ def test_a_language_set_in_one_thread_does_not_reach_another() -> None:
     thread = Thread(target=set_language, args=(Language.EL,))
     thread.start()
     thread.join()
+
+    assert current_language() is Language.EN
+
+
+def test_using_language_restores_the_one_before_even_after_an_error() -> None:
+    with pytest.raises(ValueError, match="stop"), using_language(Language.EL):
+        assert t("analyze.button") == "Ανάλυση"
+        raise ValueError("stop")
 
     assert current_language() is Language.EN

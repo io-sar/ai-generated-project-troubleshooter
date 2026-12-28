@@ -115,6 +115,16 @@ report:
   key_points: Key points
   covered_by: "Covered by: {where}"
 
+notice:
+  sample_language: The samples are in English, and so are the files you download from them.
+  live_language: >-
+    This analysis is in {written_in}, the language it was written in, and so are its
+    downloads. To get it in {selected}, analyze your project again.
+  # As used inside the sentence above.
+  language_name:
+    en: English
+    el: Greek
+
 view:
   label: Report view
   final: Final report

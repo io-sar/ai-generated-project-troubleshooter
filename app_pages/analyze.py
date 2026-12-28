@@ -22,7 +22,7 @@ from troubleshooter.engines.base import SectionRegenerator
 from troubleshooter.engines.llm_engine import LLMEngine, Prompts
 from troubleshooter.engines.prompts import load_prompts
 from troubleshooter.engines.sample_engine import SampleFormatError, list_sample_ids, load_sample
-from troubleshooter.i18n import t
+from troubleshooter.i18n import DEFAULT_LANGUAGE, t
 from troubleshooter.llm import factory
 from troubleshooter.llm.base import LLMClient, Provider, Usage
 from troubleshooter.llm.errors import LLMError
@@ -149,6 +149,8 @@ def diagnose(
         run=LiveRunInfo(
             provider=request.provider,
             model=request.model,
+            # TODO(#96): use the selected language once the prompts can write in it.
+            language=DEFAULT_LANGUAGE.value,
             prompt_versions=prompt_versions(prompts),
             ran_at=datetime.now(UTC),
             diagnose_ms=elapsed_ms(started),

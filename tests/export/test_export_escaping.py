@@ -9,6 +9,7 @@ from tests.unit.report_data import report_data
 from troubleshooter.domain.codes import ProjectType, ReportSource
 from troubleshooter.domain.models import Report, Scenario
 from troubleshooter.export.renderer import ExportInput, render_html, render_markdown
+from troubleshooter.i18n import Language
 
 SCRIPT = "<script>alert(1)</script>"
 LINK = "[click](http://evil.example)"
@@ -50,6 +51,7 @@ def hostile() -> ExportInput:
             project_type=ProjectType.SOFTWARE_DELIVERY, text=PAYLOAD, key_points=[PAYLOAD]
         ),
         generated_at=datetime(2026, 1, 2, tzinfo=UTC),
+        language=Language.EN,
     )
 
 
@@ -106,6 +108,7 @@ def test_markdown_table_cells_stay_on_one_line() -> None:
         source=ReportSource.LIVE,
         scenario=Scenario(project_type=ProjectType.SOFTWARE_DELIVERY, text="S"),
         generated_at=datetime(2026, 1, 2, tzinfo=UTC),
+        language=Language.EN,
     )
 
     assert r"| First line second line \| with a pipe |" in render_markdown(export)

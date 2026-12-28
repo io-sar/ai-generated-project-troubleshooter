@@ -118,6 +118,17 @@ report:
   key_points: Βασικά σημεία
   covered_by: "Καλύπτεται από: {where}"
 
+notice:
+  sample_language: >-
+    Τα δείγματα είναι στα αγγλικά, όπως και τα αρχεία που κατεβάζετε από αυτά.
+  live_language: >-
+    Αυτή η ανάλυση είναι στα {written_in}, τη γλώσσα στην οποία γράφτηκε, όπως και τα αρχεία
+    που κατεβάζετε από αυτήν. Για να την έχετε στα {selected}, αναλύστε ξανά το έργο σας.
+  # As used inside the sentence above.
+  language_name:
+    en: αγγλικά
+    el: ελληνικά
+
 view:
   label: Προβολή αναφοράς
   final: Τελική αναφορά

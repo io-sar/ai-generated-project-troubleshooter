@@ -10,6 +10,9 @@ from troubleshooter.i18n import DEFAULT_LANGUAGE, Language, set_language, t
 
 LANGUAGE_WIDGET = "language"
 _LINK_PARAM = "lang"
+_LAST_LANGUAGE_KEY = "last_language"
+# Dropdowns whose options are translated, by widget key.
+_TRANSLATED_CHOICES = ("live_provider", "live_model", "live_project_type")
 
 
 def apply_language() -> None:
@@ -18,6 +21,9 @@ def apply_language() -> None:
         st.session_state[LANGUAGE_WIDGET] = _parse(st.query_params.get(_LINK_PARAM)).value
     language = _parse(st.session_state[LANGUAGE_WIDGET])
     set_language(language)
+    if st.session_state.get(_LAST_LANGUAGE_KEY, language) != language:
+        _resend_choices()
+    st.session_state[_LAST_LANGUAGE_KEY] = language
     if language is not DEFAULT_LANGUAGE:
         st.query_params[_LINK_PARAM] = language.value
     elif _LINK_PARAM in st.query_params:
@@ -35,6 +41,18 @@ def render_language_switch(*, busy: bool) -> None:
         label_visibility="collapsed",
         disabled=busy,
     )
+
+
+def _resend_choices() -> None:
+    """Make the browser show each choice's label in the new language.
+
+    A browser holds a dropdown's choice by its label. Left with the old language's label, it
+    would send that back on the next action, and Streamlit would reset the choice to the
+    first option. Setting the value from code sends the browser the new label.
+    """
+    for key in _TRANSLATED_CHOICES:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
 
 
 def _parse(code: str | None) -> Language:
