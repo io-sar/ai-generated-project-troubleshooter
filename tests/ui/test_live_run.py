@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from troubleshooter import config
@@ -34,7 +35,7 @@ def recorded_answer(case: str) -> dict[str, Any]:
 
 DIAGNOSIS = recorded_answer("diagnosis-success")
 REPORT = recorded_answer("report-success-claude-haiku-5-5")
-Reply = dict[str, Any] | LLMError
+Reply = dict[str, Any] | Exception
 
 
 class FakeProvider:
@@ -64,7 +65,7 @@ class FakeClient:
         self.provider.log.append("call")
         self.provider.prompts.append(user)
         reply = self.provider.replies.pop(0)
-        if isinstance(reply, LLMError):
+        if isinstance(reply, Exception):
             raise reply
         self.answered += 1
         return reply
@@ -301,14 +302,58 @@ def test_every_input_is_disabled_while_a_run_is_in_progress(
 
     def stop_here(provider: Provider, api_key: str, model: str) -> LLMClient:
         # Freezes the page mid-run, so the form drawn for the run can be inspected.
-        raise RuntimeError("stopped mid-run")
+        st.stop()
 
     monkeypatch.setattr(factory, "create_client", stop_here)
     analyze(app)
 
     widgets = [*app.selectbox, *app.text_input, *app.text_area, *app.button]
-    assert app.exception
+    assert [status.label for status in app.status] == [t("live.running")]
     assert widgets and all(widget.disabled for widget in widgets)
+
+
+def test_an_unexpected_error_shows_a_message_and_enables_the_form_again(
+    fake: FakeProvider, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake.replies = [ValueError(f"bad value {KEY} {SCENARIO}")]
+
+    app = analyze(live_app())
+
+    assert not app.exception
+    assert [error.value for error in app.error] == [t("errors.llm.unexpected")]
+    assert not button(app, "live.analyze_button").disabled
+    # The log names the error, but not its message, which can hold the visitor's text.
+    assert "ValueError" in caplog.text
+    assert KEY not in caplog.text
+    assert SCENARIO not in caplog.text
+
+    fake.replies = [DIAGNOSIS, REPORT]
+    analyze(app)
+    assert not app.error
+    assert len(app.get("download_button")) == 2
+
+
+def test_an_unexpected_error_in_stage_2_keeps_the_diagnosis(fake: FakeProvider) -> None:
+    fake.replies = [DIAGNOSIS, ValueError("bug")]
+
+    app = analyze(live_app())
+
+    assert [error.value for error in app.error] == [t("errors.llm.unexpected")]
+    assert LIVE_BADGE in markdown_text(app)
+    assert not button(app, "live.retry_button").disabled
+
+
+def test_an_unexpected_error_in_a_regeneration_keeps_the_report_and_the_feedback(
+    fake: FakeProvider,
+) -> None:
+    app = full_report(fake)
+    fake.replies = [ValueError("bug")]
+
+    regenerate(app, ReportSection.STAKEHOLDER_UPDATES, "Shorter.")
+
+    assert [error.value for error in app.error] == [t("errors.llm.unexpected")]
+    assert len(app.get("download_button")) == 2
+    assert feedback_box(app, ReportSection.STAKEHOLDER_UPDATES).value == "Shorter."
 
 
 def test_retry_stays_on_the_model_the_run_started_with(fake: FakeProvider) -> None:

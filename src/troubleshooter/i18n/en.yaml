@@ -266,6 +266,8 @@ errors:
     invalid_answer: >-
       The model's answer didn't fit the report format, even after one retry. Please try
       again.
+    unexpected: >-
+      Something went wrong in the app. This isn't a problem with your key. Please try again.
 
 project_type:
   software_delivery: Software delivery

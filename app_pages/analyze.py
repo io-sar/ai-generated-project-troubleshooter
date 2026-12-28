@@ -8,6 +8,7 @@ may not import `llm`. Errors cross back to `ui` as their codes only.
 
 import logging
 import time
+import traceback
 from datetime import UTC, datetime
 
 import streamlit as st
@@ -74,6 +75,9 @@ def run_live_action(action: str, request: LiveRequest) -> None:
     writes the report. "retry" writes the report for the diagnosis already shown, and
     "regenerate" writes one section of the report again. The diagnosis is shown as soon as
     it exists, so it is kept if stage 2 fails.
+
+    Any other exception is a bug in the app. It is caught here too, because the form is
+    drawn disabled during the action and only the rerun enables it again.
     """
     kept = None if action == state.ANALYZE else state.shown_live_run()
     # A run stays on the model it started with, so "Under the hood" names the right one even
@@ -81,9 +85,9 @@ def run_live_action(action: str, request: LiveRequest) -> None:
     provider, model = (
         (request.provider, request.model) if kept is None else (kept.run.provider, kept.run.model)
     )
-    prompts = load_prompts()
     error: str | None = None
     try:
+        prompts = load_prompts()
         with st.status(t("live.running")) as status:
             # Inside the try, because building the client refuses another provider's key.
             client = factory.create_client(Provider(provider), state.visitor_key().strip(), model)
@@ -98,8 +102,19 @@ def run_live_action(action: str, request: LiveRequest) -> None:
             status.update(label=t("live.done"), state="complete")
     except LLMError as failure:
         error = failure.kind.value
+    except Exception as failure:
+        log_unexpected(action, failure)
+        error = state.UNEXPECTED_ERROR
     state.finish_live_action(error)
     st.rerun()
+
+
+def log_unexpected(action: str, error: Exception) -> None:
+    """Log a bug's type and call path, but not its message, which can hold visitor text."""
+    path = " > ".join(
+        f"{frame.name}:{frame.lineno}" for frame in traceback.extract_tb(error.__traceback__)
+    )
+    logger.error("Live action %s failed: %s at %s", action, type(error).__name__, path)
 
 
 def ensure_key_checked(client: LLMClient, model: str, status: StatusContainer) -> None:

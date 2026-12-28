@@ -40,6 +40,8 @@ _SAMPLE_KEY = "shown_sample"
 _LIVE_KEY = "shown_live_run"
 # The error code of the last Live run attempt, kept so the message survives later reruns.
 _LIVE_ERROR_KEY = "live_error"
+# The error code for a bug in the app, next to the codes that model-call failures have.
+UNEXPECTED_ERROR = "unexpected"
 # The Live action waiting to run, one of the three below. Set by a click, cleared when done.
 _PENDING_KEY = "pending_live_action"
 ANALYZE = "analyze"
