@@ -38,8 +38,7 @@ For a troubled project, list each fact that points to a problem as a signal:
 
 - `id`: `S1`, `S2` and so on, in the order they appear in the text.
 - `observation`: the problem, in one sentence.
-- `evidence`: the words in the scenario that show it, quoted or closely paraphrased, and
-  translated if the scenario is in another language.
+- `evidence`: the words in the scenario that show it, copied exactly as written there.
 
 Use only facts the text states. Never invent people, numbers, dates or events. One fact
 can support one signal only, and a signal needs at least one fact behind it.
@@ -58,5 +57,8 @@ For other classifications, list signals only if the text has some; an empty list
 Write every text value in plain, specific {{language}}, whatever language the input is in.
 Keep the names of people, companies and products as they are written. Field names, IDs and
 codes stay exactly as the schema gives them.
+
+`evidence` is the one exception: it stays in the scenario's own language, never translated, so
+a reader can find it in the text.
 
 Answer only with the JSON object the schema asks for.

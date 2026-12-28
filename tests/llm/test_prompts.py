@@ -21,7 +21,7 @@ from troubleshooter.engines.prompts import (
     prompt_fingerprint,
     rule_values,
 )
-from troubleshooter.i18n import Language
+from troubleshooter.i18n import Language, t, using_language
 
 from .test_llm_engine import DIAGNOSIS, ScriptedClient
 
@@ -110,7 +110,34 @@ def test_each_stage_is_told_the_output_language(
     text = " ".join(getattr(load_prompts(language=code), stage).text.split())
 
     assert f"Write every text value in plain, specific {name}, whatever language" in text
-    assert other not in text
+    assert f"specific {other}" not in text
+
+
+def test_evidence_stays_in_the_words_of_the_scenario() -> None:
+    # Asked to translate it, Claude did so in only 13 of 20 runs.
+    text = " ".join(load_prompts(language="el").diagnose.text.split())
+
+    assert "copied exactly as written there" in text
+    assert "it stays in the scenario's own language, never translated" in text
+
+
+@pytest.mark.parametrize("stage", ["generate", "regenerate"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "escalation.sponsor",
+        "dimension.scope",
+        "escalation.steering",
+        "report_section.recovery_plan",
+    ],
+)
+def test_greek_prompts_use_the_terms_of_the_interface(stage: str, key: str) -> None:
+    text = " ".join(getattr(load_prompts(language="el"), stage).text.split())
+
+    with using_language(Language.EL):
+        term = t(key)
+
+    assert f'"{term.casefold()}"' in text.casefold()
 
 
 def test_the_output_language_is_english_unless_asked() -> None:

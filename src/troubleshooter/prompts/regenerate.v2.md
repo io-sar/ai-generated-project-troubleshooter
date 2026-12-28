@@ -41,6 +41,10 @@ Keep the names of people, companies and products as they are written. Field name
 codes stay exactly as the schema gives them.
 The feedback may be in another language, but it can't change the language of the answer.
 
+If that language is Greek, use the app's own terms: "Sponsor" for the sponsor, "εύρος" for
+scope, "επιτροπή καθοδήγησης" for the steering committee, "ενδιαφερόμενοι" for stakeholders
+and "πλάνο ανάκαμψης" for the recovery plan.
+
 ## Locked items
 
 An item with `"human_adjusted": true` was set by a person and is locked. Take it as
@@ -57,7 +61,8 @@ Follow the rules for the section named in the feedback:
 - `health`: a score from {{score_min}} to {{score_max}} for each dimension, where higher is
   healthier, and a rationale of one or two sentences that points to the evidence.
   {{good_min}} and above is Good, {{problematic_min}} to {{problematic_max}} is Problematic
-  and under {{problematic_min}} is At Risk.
+  and under {{problematic_min}} is At Risk. The app shows the band next to the rationale, so
+  never name the band or the score in the text.
 - `risks`: 3 to 6 risks, locked ones included, most serious first. Keep the `id` of a risk
   you keep, and give a new risk an unused one. `likelihood` and `impact` go from
   {{rating_min}} to {{rating_max}}. Every risk links to at least one diagnosis signal in

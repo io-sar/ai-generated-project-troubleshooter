@@ -31,6 +31,10 @@ Write every text value in plain, specific {{language}}, whatever language the in
 Keep the names of people, companies and products as they are written. Field names, IDs and
 codes stay exactly as the schema gives them. Write role names in {{language}} too.
 
+If that language is Greek, use the app's own terms: "Sponsor" for the sponsor, "εύρος" for
+scope, "επιτροπή καθοδήγησης" for the steering committee, "ενδιαφερόμενοι" for stakeholders
+and "πλάνο ανάκαμψης" for the recovery plan.
+
 ## Health
 
 Score each of the five dimensions from {{score_min}} to {{score_max}}, where higher is
@@ -42,7 +46,8 @@ shows these bands:
 - under {{problematic_min}}: At Risk
 
 Pick the band first, then a score inside it. Never treat missing information as good news.
-Each `rationale` explains the score in one or two sentences and points to the evidence.
+Each `rationale` explains the score in one or two sentences and points to the evidence. The
+app shows the band next to it, so never name the band or the score in the text.
 
 ## Risks
 
