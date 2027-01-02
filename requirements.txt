@@ -3,11 +3,11 @@
 -e .
 altair==6.4.0
     # via streamlit
-annotated-types==0.8.0
+annotated-types==0.9.0
     # via pydantic
 anthropic==2.25.0
     # via ai-project-troubleshooter
-anyio==4.16.0
+anyio==4.17.0
     # via
     #   anthropic
     #   httpx2
@@ -31,9 +31,9 @@ h11==0.16.0
     # via
     #   httpcore2
     #   uvicorn
-httpcore2==2.18.2 ; sys_platform != 'emscripten'
+httpcore2==2.18.4 ; sys_platform != 'emscripten'
     # via httpx2
-httpx2==2.18.2
+httpx2==2.18.4
     # via anthropic
 httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
     # via httpx2
@@ -59,7 +59,7 @@ markupsafe==3.0.4
     # via jinja2
 narwhals==2.31.0
     # via altair
-numpy==2.5.5
+numpy==2.6.0
     # via
     #   pandas
     #   pydeck
